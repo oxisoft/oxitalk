@@ -122,3 +122,24 @@ Future<void> pickFromAccountMenu(WidgetTester tester, String key) async {
   await tester.tap(find.byKey(Key(key)));
   await tester.pumpAndSettle();
 }
+
+/// Signs in through the sign-in steps: [server] if given (else the default one), then
+/// [username], then [password].
+Future<void> signIn(
+  WidgetTester tester, {
+  String? server,
+  required String username,
+  required String password,
+}) async {
+  if (server != null) {
+    await tester.enterText(find.byKey(const Key('login.server')), server);
+  }
+  await tester.tap(find.byKey(const Key('login.next')));
+  await tester.pumpAndSettle();
+  await tester.enterText(find.byKey(const Key('login.username')), username);
+  await tester.tap(find.byKey(const Key('login.next')));
+  await tester.pumpAndSettle();
+  await tester.enterText(find.byKey(const Key('login.password')), password);
+  await tester.tap(find.byKey(const Key('login.submit')));
+  await tester.pumpAndSettle();
+}

@@ -90,14 +90,8 @@ void main() {
         child: const OxiTalkApp(),
       ),
     );
-    await _pumpUntil(tester, find.text('Sign in'));
-    await _type(tester, find.byKey(const Key('login.username')), alice.name);
-    await _type(
-      tester,
-      find.byKey(const Key('login.password')),
-      alice.password,
-    );
-    await tester.tap(find.byKey(const Key('login.submit')));
+    await _pumpUntil(tester, find.text('Sign in with your Matrix account'));
+    await _signIn(tester, alice.name, alice.password);
 
     // The app is her second device: it has to be verified, here with emoji from the first.
     await _pumpUntil(tester, find.text('Confirm it’s you'));
@@ -357,13 +351,7 @@ void main() {
     final carol = await _registerUser();
     await tester.tap(find.byKey(const Key('account.add')));
     await _pumpUntil(tester, find.text('Add another Matrix account'));
-    await _type(tester, find.byKey(const Key('login.username')), carol.name);
-    await _type(
-      tester,
-      find.byKey(const Key('login.password')),
-      carol.password,
-    );
-    await tester.tap(find.byKey(const Key('login.submit')));
+    await _signIn(tester, carol.name, carol.password);
     await _pumpUntil(tester, find.text('No chats yet'));
     final carolId = '@${carol.name}:localhost';
     expect(find.byKey(Key('account.$carolId')), findsOneWidget);
@@ -396,7 +384,7 @@ void main() {
     );
 
     await _logOut(tester);
-    await _pumpUntil(tester, find.text('Sign in'));
+    await _pumpUntil(tester, find.text('Sign in with your Matrix account'));
   });
 }
 
@@ -417,6 +405,22 @@ Future<void> _hotkey(WidgetTester tester, LogicalKeyboardKey key) async {
 /// Types [text] into the text field [field], checking that it took. A desktop app gives up
 /// keyboard focus while its window isn't the active one, which a compositor may refuse while
 /// the user works in another window; the test then says the app is in front.
+/// Signs in through the sign-in steps on the default server (the test homeserver): its check
+/// runs in the core against it.
+Future<void> _signIn(
+  WidgetTester tester,
+  String username,
+  String password,
+) async {
+  await tester.tap(find.byKey(const Key('login.next')));
+  await _pumpUntil(tester, find.byKey(const Key('login.username')));
+  await _type(tester, find.byKey(const Key('login.username')), username);
+  await tester.tap(find.byKey(const Key('login.next')));
+  await _pumpUntil(tester, find.byKey(const Key('login.password')));
+  await _type(tester, find.byKey(const Key('login.password')), password);
+  await tester.tap(find.byKey(const Key('login.submit')));
+}
+
 Future<void> _type(WidgetTester tester, Finder field, String text) async {
   final editable = find.descendant(
     of: field,
