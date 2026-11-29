@@ -27,6 +27,7 @@ import 'api/room_settings.dart';
 import 'api/rooms.dart';
 import 'api/search.dart';
 import 'api/sections.dart';
+import 'api/server_check.dart';
 import 'api/server_info.dart';
 import 'api/server_updates.dart';
 import 'api/session.dart';
@@ -824,7 +825,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ServerCapabilities dco_decode_server_capabilities(dynamic raw);
 
   @protected
+  ServerCheck dco_decode_server_check(dynamic raw);
+
+  @protected
   ServerInfo dco_decode_server_info(dynamic raw);
+
+  @protected
+  ServerReach dco_decode_server_reach(dynamic raw);
 
   @protected
   ServerSoftware dco_decode_server_software(dynamic raw);
@@ -1762,7 +1769,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  ServerCheck sse_decode_server_check(SseDeserializer deserializer);
+
+  @protected
   ServerInfo sse_decode_server_info(SseDeserializer deserializer);
+
+  @protected
+  ServerReach sse_decode_server_reach(SseDeserializer deserializer);
 
   @protected
   ServerSoftware sse_decode_server_software(SseDeserializer deserializer);
@@ -2949,7 +2962,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_server_check(ServerCheck self, SseSerializer serializer);
+
+  @protected
   void sse_encode_server_info(ServerInfo self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_server_reach(ServerReach self, SseSerializer serializer);
 
   @protected
   void sse_encode_server_software(

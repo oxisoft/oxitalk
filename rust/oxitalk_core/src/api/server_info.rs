@@ -308,7 +308,7 @@ pub(crate) struct Answer {
 }
 
 impl Answer {
-    fn ok_json(&self) -> Option<&Value> {
+    pub(crate) fn ok_json(&self) -> Option<&Value> {
         if (200..300).contains(&self.status) {
             self.body.as_ref().filter(|body| body.is_object())
         } else {
@@ -321,28 +321,30 @@ impl Answer {
     }
 }
 
+#[frb(ignore)]
 #[derive(Clone, Copy)]
-enum Auth {
+pub(crate) enum Auth {
     Yes,
     No,
 }
 
 /// Requests on the account's homeserver with its own HTTP client.
-struct Prober {
-    http: reqwest::Client,
+#[frb(ignore)]
+pub(crate) struct Prober {
+    pub(crate) http: reqwest::Client,
     /// The base URL without a trailing `/`.
-    base: String,
-    token: Option<String>,
+    pub(crate) base: String,
+    pub(crate) token: Option<String>,
 }
 
 impl Prober {
     /// `GET <base><path>`; `None` without an answer.
-    async fn get(&self, path: &str, auth: Auth) -> Option<Answer> {
+    pub(crate) async fn get(&self, path: &str, auth: Auth) -> Option<Answer> {
         self.request(&format!("{}{path}", self.base), auth).await
     }
 
     /// `GET url`, without the access token: the `.well-known` documents are public.
-    async fn get_url(&self, url: &str) -> Option<Answer> {
+    pub(crate) async fn get_url(&self, url: &str) -> Option<Answer> {
         self.request(url, Auth::No).await
     }
 
@@ -479,7 +481,7 @@ pub(crate) fn software_from_header(header: &str) -> Option<ServerSoftware> {
 }
 
 /// OAuth from `/_matrix/client/v1/auth_metadata`, then the unstable `auth_issuer`.
-async fn detect_oauth(probe: &Prober) -> (Availability, Option<String>) {
+pub(crate) async fn detect_oauth(probe: &Prober) -> (Availability, Option<String>) {
     let metadata = probe
         .get("/_matrix/client/v1/auth_metadata", Auth::No)
         .await;

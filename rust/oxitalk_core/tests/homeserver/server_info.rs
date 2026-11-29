@@ -1,6 +1,10 @@
 //! What the app finds out about the test homeserver.
 
-use oxitalk_core::api::server_info::{Federation, Probe};
+use oxitalk_core::api::{
+    init_app,
+    server_check::{ServerReach, check_server},
+    server_info::{Federation, Probe},
+};
 
 use super::{TestResult, TestUser, homeserver_url};
 
@@ -56,5 +60,21 @@ async fn the_server_info_tells_the_test_homeserver() -> TestResult {
             assert_eq!(info.federation, Federation::Disabled);
         }
     }
+    Ok(())
+}
+
+/// The check the sign-in makes before it asks for the user name: the test homeserver's URL
+/// answers as a Matrix server with password sign-in.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs a test homeserver (test-infra/)"]
+async fn the_sign_in_check_finds_the_test_homeserver() -> TestResult {
+    init_app();
+    let check = check_server(homeserver_url()).await?;
+    assert_eq!(check.reach, ServerReach::Matrix, "{check:?}");
+    assert_eq!(
+        check.homeserver_url.as_deref(),
+        Some(homeserver_url().trim_end_matches('/'))
+    );
+    assert!(check.password_login, "{check:?}");
     Ok(())
 }

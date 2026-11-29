@@ -45,7 +45,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1767482593;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1818851029;
 
 // Section: executor
 
@@ -10233,6 +10233,42 @@ fn wire__crate__api__verification__Verification_subscribe_states_impl(
         },
     )
 }
+fn wire__crate__api__server_check__check_server_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "check_server",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_server = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::api::error::CoreError>(
+                    (move || async move {
+                        let output_ok = crate::api::server_check::check_server(api_server).await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
 fn wire__crate__api__core_version_impl(
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -13619,6 +13655,24 @@ impl SseDecode for crate::api::server_info::ServerCapabilities {
     }
 }
 
+impl SseDecode for crate::api::server_check::ServerCheck {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_reach = <crate::api::server_check::ServerReach>::sse_decode(deserializer);
+        let mut var_homeserverUrl = <Option<String>>::sse_decode(deserializer);
+        let mut var_passwordLogin = <bool>::sse_decode(deserializer);
+        let mut var_ssoLogin = <bool>::sse_decode(deserializer);
+        let mut var_oauthLogin = <bool>::sse_decode(deserializer);
+        return crate::api::server_check::ServerCheck {
+            reach: var_reach,
+            homeserver_url: var_homeserverUrl,
+            password_login: var_passwordLogin,
+            sso_login: var_ssoLogin,
+            oauth_login: var_oauthLogin,
+        };
+    }
+}
+
 impl SseDecode for crate::api::server_info::ServerInfo {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -13670,6 +13724,20 @@ impl SseDecode for crate::api::server_info::ServerInfo {
             well_known_support: var_wellKnownSupport,
             support: var_support,
             connection: var_connection,
+        };
+    }
+}
+
+impl SseDecode for crate::api::server_check::ServerReach {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::server_check::ServerReach::Matrix,
+            1 => crate::api::server_check::ServerReach::Unreachable,
+            2 => crate::api::server_check::ServerReach::NotMatrix,
+            3 => crate::api::server_check::ServerReach::InvalidAddress,
+            _ => unreachable!("Invalid variant for ServerReach: {}", inner),
         };
     }
 }
@@ -14916,16 +14984,17 @@ fn pde_ffi_dispatcher_primary_impl(
             rust_vec_len,
             data_len,
         ),
-        171 => wire__crate__api__voice__decoded_wav_impl(port, ptr, rust_vec_len, data_len),
-        172 => wire__crate__api__voice__encode_voice_impl(port, ptr, rust_vec_len, data_len),
-        173 => wire__crate__api__init_app_impl(port, ptr, rust_vec_len, data_len),
-        175 => wire__crate__api__session__login_impl(port, ptr, rust_vec_len, data_len),
-        176 => wire__crate__api__voice__playable_wav_impl(port, ptr, rust_vec_len, data_len),
-        177 => wire__crate__api__session__restore_impl(port, ptr, rust_vec_len, data_len),
-        178 => {
+        170 => wire__crate__api__server_check__check_server_impl(port, ptr, rust_vec_len, data_len),
+        172 => wire__crate__api__voice__decoded_wav_impl(port, ptr, rust_vec_len, data_len),
+        173 => wire__crate__api__voice__encode_voice_impl(port, ptr, rust_vec_len, data_len),
+        174 => wire__crate__api__init_app_impl(port, ptr, rust_vec_len, data_len),
+        176 => wire__crate__api__session__login_impl(port, ptr, rust_vec_len, data_len),
+        177 => wire__crate__api__voice__playable_wav_impl(port, ptr, rust_vec_len, data_len),
+        178 => wire__crate__api__session__restore_impl(port, ptr, rust_vec_len, data_len),
+        179 => {
             wire__crate__api__rich_text__rich_span_default_impl(port, ptr, rust_vec_len, data_len)
         }
-        181 => wire__crate__api__sections__section_settings_default_impl(
+        182 => wire__crate__api__sections__section_settings_default_impl(
             port,
             ptr,
             rust_vec_len,
@@ -14953,12 +15022,12 @@ fn pde_ffi_dispatcher_sync_impl(
         59 => wire__crate__api__session__Session_mention_rooms_impl(ptr, rust_vec_len, data_len),
         89 => wire__crate__api__session__Session_session_data_impl(ptr, rust_vec_len, data_len),
         136 => wire__crate__api__session__Session_user_id_impl(ptr, rust_vec_len, data_len),
-        170 => wire__crate__api__core_version_impl(ptr, rust_vec_len, data_len),
-        174 => wire__crate__api__logging__init_logging_impl(ptr, rust_vec_len, data_len),
-        179 => wire__crate__api__calls__room_call_is_active_impl(ptr, rust_vec_len, data_len),
-        180 => wire__crate__api__jitsi__room_jitsi_current_impl(ptr, rust_vec_len, data_len),
-        182 => wire__crate__api__logging__set_logging_impl(ptr, rust_vec_len, data_len),
-        183 => wire__crate__api__logging__write_log_impl(ptr, rust_vec_len, data_len),
+        171 => wire__crate__api__core_version_impl(ptr, rust_vec_len, data_len),
+        175 => wire__crate__api__logging__init_logging_impl(ptr, rust_vec_len, data_len),
+        180 => wire__crate__api__calls__room_call_is_active_impl(ptr, rust_vec_len, data_len),
+        181 => wire__crate__api__jitsi__room_jitsi_current_impl(ptr, rust_vec_len, data_len),
+        183 => wire__crate__api__logging__set_logging_impl(ptr, rust_vec_len, data_len),
+        184 => wire__crate__api__logging__write_log_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -17078,6 +17147,30 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::server_info::ServerCapabiliti
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::server_check::ServerCheck {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.reach.into_into_dart().into_dart(),
+            self.homeserver_url.into_into_dart().into_dart(),
+            self.password_login.into_into_dart().into_dart(),
+            self.sso_login.into_into_dart().into_dart(),
+            self.oauth_login.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::server_check::ServerCheck
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::server_check::ServerCheck>
+    for crate::api::server_check::ServerCheck
+{
+    fn into_into_dart(self) -> crate::api::server_check::ServerCheck {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::server_info::ServerInfo {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -17114,6 +17207,29 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::server_info::ServerInfo>
     for crate::api::server_info::ServerInfo
 {
     fn into_into_dart(self) -> crate::api::server_info::ServerInfo {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::server_check::ServerReach {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::Matrix => 0.into_dart(),
+            Self::Unreachable => 1.into_dart(),
+            Self::NotMatrix => 2.into_dart(),
+            Self::InvalidAddress => 3.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::server_check::ServerReach
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::server_check::ServerReach>
+    for crate::api::server_check::ServerReach
+{
+    fn into_into_dart(self) -> crate::api::server_check::ServerReach {
         self
     }
 }
@@ -20065,6 +20181,17 @@ impl SseEncode for crate::api::server_info::ServerCapabilities {
     }
 }
 
+impl SseEncode for crate::api::server_check::ServerCheck {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <crate::api::server_check::ServerReach>::sse_encode(self.reach, serializer);
+        <Option<String>>::sse_encode(self.homeserver_url, serializer);
+        <bool>::sse_encode(self.password_login, serializer);
+        <bool>::sse_encode(self.sso_login, serializer);
+        <bool>::sse_encode(self.oauth_login, serializer);
+    }
+}
+
 impl SseEncode for crate::api::server_info::ServerInfo {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -20095,6 +20222,24 @@ impl SseEncode for crate::api::server_info::ServerInfo {
         <crate::api::server_info::Probe>::sse_encode(self.well_known_support, serializer);
         <Option<crate::api::server_info::SupportInfo>>::sse_encode(self.support, serializer);
         <crate::api::server_info::ConnectionInfo>::sse_encode(self.connection, serializer);
+    }
+}
+
+impl SseEncode for crate::api::server_check::ServerReach {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::server_check::ServerReach::Matrix => 0,
+                crate::api::server_check::ServerReach::Unreachable => 1,
+                crate::api::server_check::ServerReach::NotMatrix => 2,
+                crate::api::server_check::ServerReach::InvalidAddress => 3,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
     }
 }
 

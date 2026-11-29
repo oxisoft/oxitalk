@@ -11,6 +11,7 @@ import '../../rust/api/pins.dart' as pins_api;
 import '../../rust/api/room_list.dart' as rust;
 import '../../rust/api/rooms.dart' as rust;
 import '../../rust/api/sections.dart' as rust;
+import '../../rust/api/server_check.dart' as server_check_api;
 import '../../rust/api/session.dart' as rust;
 import '../../rust/api/threads.dart' as thread_api;
 import '../../rust/api/timeline.dart' as rust;
@@ -47,6 +48,26 @@ final class RustMatrixClientFactory implements MatrixClientFactory {
   @override
   List<String> get unopened => List.unmodifiable(_unopened);
   final _unopened = <String>[];
+
+  @override
+  Future<ServerCheck> checkServer(String server) async {
+    final check = await guarded(
+      () => server_check_api.checkServer(server: server),
+    );
+    return ServerCheck(
+      reach: switch (check.reach) {
+        server_check_api.ServerReach.matrix => ServerReach.matrix,
+        server_check_api.ServerReach.unreachable => ServerReach.unreachable,
+        server_check_api.ServerReach.notMatrix => ServerReach.notMatrix,
+        server_check_api.ServerReach.invalidAddress =>
+          ServerReach.invalidAddress,
+      },
+      homeserverUrl: check.homeserverUrl,
+      passwordLogin: check.passwordLogin,
+      ssoLogin: check.ssoLogin,
+      oauthLogin: check.oauthLogin,
+    );
+  }
 
   @override
   Future<MatrixSession> login({
