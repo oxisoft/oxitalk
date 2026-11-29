@@ -121,7 +121,7 @@ void main() {
           child: const OxiTalkApp(),
         ),
       );
-      await _pumpUntil(tester, find.text('Sign in'));
+      await _pumpUntil(tester, find.text('Sign in with your Matrix account'));
       await _whileWaiting(
         tester,
         aliceApp

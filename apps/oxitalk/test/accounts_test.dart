@@ -156,14 +156,24 @@ void main() {
     expect(find.text('Add another Matrix account'), findsOneWidget);
 
     // An account that is already in the app is refused.
-    await tester.enterText(find.byKey(const Key('login.server')), 'acme.com');
-    await tester.enterText(find.byKey(const Key('login.username')), 'me');
-    await tester.enterText(find.byKey(const Key('login.password')), 'secret');
-    await tester.tap(find.byKey(const Key('login.submit')));
-    await tester.pumpAndSettle();
+    await signIn(
+      tester,
+      server: 'acme.com',
+      username: 'me',
+      password: 'secret',
+    );
     expect(find.text('$_acme is already signed in.'), findsOneWidget);
 
+    // Back to the server: the username and password are kept.
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(find.byKey(const Key('login.back')));
+      await tester.pumpAndSettle();
+    }
     await tester.enterText(find.byKey(const Key('login.server')), 'initech.io');
+    await tester.tap(find.byKey(const Key('login.next')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('login.next')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('login.submit')));
     await tester.pumpAndSettle();
     expect(factory.active, '@me:initech.io');
@@ -228,7 +238,7 @@ void main() {
 
       acme.expire();
       await tester.pumpAndSettle();
-      expect(find.text('Sign in'), findsOneWidget);
+      expect(find.text('Sign in with your Matrix account'), findsOneWidget);
     },
   );
 

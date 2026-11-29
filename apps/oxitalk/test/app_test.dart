@@ -34,25 +34,20 @@ void main() {
       tester,
     ) async {
       await pumpApp(tester, FakeMatrixClientFactory());
-      expect(find.text('Sign in'), findsOneWidget);
+      expect(find.text('Sign in with your Matrix account'), findsOneWidget);
       expect(find.widgetWithText(TextField, 'matrix.org'), findsOneWidget);
 
-      await tester.enterText(find.byKey(const Key('login.username')), 'alice');
-      await tester.enterText(find.byKey(const Key('login.password')), 'wrong');
-      await tester.tap(find.byKey(const Key('login.submit')));
-      await tester.pumpAndSettle();
+      await signIn(tester, username: 'alice', password: 'wrong');
 
       expect(find.text('Wrong username or password.'), findsOneWidget);
+      expect(find.byKey(const Key('login.password')), findsOneWidget);
     });
 
     testWidgets('the right password opens the chat list', (tester) async {
       final factory = FakeMatrixClientFactory(rooms: _rooms);
       await pumpApp(tester, factory);
 
-      await tester.enterText(find.byKey(const Key('login.username')), 'alice');
-      await tester.enterText(find.byKey(const Key('login.password')), 'secret');
-      await tester.tap(find.byKey(const Key('login.submit')));
-      await tester.pumpAndSettle();
+      await signIn(tester, username: 'alice', password: 'secret');
 
       expect(factory.lastLogin?.userId, '@alice:matrix.org');
       expect(find.text('Team'), findsOneWidget);
@@ -85,16 +80,7 @@ void main() {
           ..unopened.add('@alice:matrix.org');
         await pumpApp(tester, factory);
 
-        await tester.enterText(
-          find.byKey(const Key('login.username')),
-          'alice',
-        );
-        await tester.enterText(
-          find.byKey(const Key('login.password')),
-          'secret',
-        );
-        await tester.tap(find.byKey(const Key('login.submit')));
-        await tester.pumpAndSettle();
+        await signIn(tester, username: 'alice', password: 'secret');
 
         expect(factory.unopened, isEmpty);
         expect(find.text('Team'), findsOneWidget);
@@ -105,7 +91,7 @@ void main() {
   group('chat list', () {
     testWidgets('a saved session skips the login', (tester) async {
       await pumpApp(tester, FakeMatrixClientFactory(saved: [_session()]));
-      expect(find.text('Sign in'), findsNothing);
+      expect(find.text('Sign in with your Matrix account'), findsNothing);
       expect(find.text('Team'), findsOneWidget);
       expect(find.text('Standup at 10'), findsOneWidget);
       expect(find.text('3'), findsOneWidget);
@@ -193,7 +179,7 @@ void main() {
       await pickFromAccountMenu(tester, 'accountMenu.logout');
 
       expect(session.loggedOut, isTrue);
-      expect(find.text('Sign in'), findsOneWidget);
+      expect(find.text('Sign in with your Matrix account'), findsOneWidget);
     });
 
     testWidgets('a rejected session returns to the login', (tester) async {
@@ -203,7 +189,7 @@ void main() {
       session.expire();
       await tester.pumpAndSettle();
 
-      expect(find.text('Sign in'), findsOneWidget);
+      expect(find.text('Sign in with your Matrix account'), findsOneWidget);
     });
   });
 

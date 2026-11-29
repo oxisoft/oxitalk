@@ -24,7 +24,7 @@ void main() {
     await tester.tap(find.text('Log out'));
     await tester.pumpAndSettle();
     expect(session.loggedOut, isTrue);
-    expect(find.text('Sign in'), findsOneWidget);
+    expect(find.text('Sign in with your Matrix account'), findsOneWidget);
   });
 
   testWidgets('a fresh login of an unverified device asks to verify', (
@@ -37,10 +37,7 @@ void main() {
         loginVerification: VerificationStatus.unverified,
       ),
     );
-    await tester.enterText(find.byKey(const Key('login.username')), 'alice');
-    await tester.enterText(find.byKey(const Key('login.password')), 'secret');
-    await tester.tap(find.byKey(const Key('login.submit')));
-    await tester.pumpAndSettle();
+    await signIn(tester, username: 'alice', password: 'secret');
     expect(find.text('Confirm it’s you'), findsOneWidget);
   });
 

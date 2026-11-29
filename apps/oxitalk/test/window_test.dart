@@ -397,7 +397,7 @@ void main() {
       await tester.tap(find.byKey(const Key('settings.logout')));
       await tester.pumpAndSettle();
       expect(session.loggedOut, isTrue);
-      expect(find.text('Sign in'), findsOneWidget);
+      expect(find.text('Sign in with your Matrix account'), findsOneWidget);
     });
 
     testWidgets('from a right-click on the account in the rail', (

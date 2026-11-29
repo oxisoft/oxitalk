@@ -268,11 +268,8 @@ void main() {
         links: links,
       );
       await _settle(tester);
-      expect(find.text('Sign in'), findsOneWidget);
-      await tester.enterText(find.byKey(const Key('login.username')), 'me');
-      await tester.enterText(find.byKey(const Key('login.password')), 'secret');
-      await tester.tap(find.byKey(const Key('login.submit')));
-      await tester.pumpAndSettle();
+      expect(find.text('Sign in with your Matrix account'), findsOneWidget);
+      await signIn(tester, username: 'me', password: 'secret');
       expect(_openRoom(tester), _team);
     });
 
