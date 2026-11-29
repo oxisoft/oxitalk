@@ -2110,6 +2110,30 @@ class _ComposerState extends ConsumerState<Composer> {
   void _setMode(ComposerMode? mode) =>
       ref.read(composerModeProvider(_chat).notifier).set(mode);
 
+  /// Up in an empty box: edits the user's latest text message that can still be edited, as
+  /// Edit in its menu does. Photos, files, voice and video messages, deleted messages and
+  /// the others' are passed over.
+  void _editLast() {
+    final entries =
+        ref
+            .read(
+              timelineEntriesProvider(
+                widget.account,
+                widget.roomId,
+                thread: widget.thread,
+              ),
+            )
+            .value ??
+        const <TimelineEntry>[];
+    for (final entry in entries.reversed) {
+      if (entry case MessageEntry(isOwn: true, :final meta)
+          when meta.isEditable) {
+        _setMode(Editing(entry));
+        return;
+      }
+    }
+  }
+
   Future<void> _send() async {
     final parts = _text.parts();
     // The emoticon at the very end, which the formatter only replaces after a space.
@@ -2229,6 +2253,11 @@ class _ComposerState extends ConsumerState<Composer> {
             : 'Can’t attach: ${error.message ?? error.code}',
       );
       return;
+    } on Object catch (error) {
+      // Reading a picked file can fail too (a photo the picker could not save): say so
+      // rather than doing nothing, which is all an unawaited error does.
+      _showError('Can’t attach: $error');
+      return;
     }
     if (!mounted || files.isEmpty) return;
     await _sendFiles(files);
@@ -2320,7 +2349,7 @@ class _ComposerState extends ConsumerState<Composer> {
     });
     ref.listen(composerModeProvider(_chat), (previous, next) {
       _mode = next;
-      final restored = identical(next, _restoredMode);
+      final restored = next != null && identical(next, _restoredMode);
       _restoredMode = null;
       if (restored) {
         // The draft's text stays.
@@ -2454,6 +2483,13 @@ class _ComposerState extends ConsumerState<Composer> {
                                 LogicalKeyboardKey.escape,
                               ): () =>
                                   _setMode(null),
+                            // Up in an empty box edits the user's last text message;
+                            // with text in the box it moves the cursor as usual.
+                            if (mode == null &&
+                                suggestions.isEmpty &&
+                                _text.text.isEmpty)
+                              const SingleActivator(LogicalKeyboardKey.arrowUp):
+                                  _editLast,
                           },
                           child: TextField(
                             key: const Key('composer.text'),

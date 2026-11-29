@@ -12,8 +12,9 @@ import '../../ui/box_sized_image.dart';
 import '../../ui/format.dart';
 
 /// Shows [files] with a caption field and, for photos, a Compress switch; on Send, sends
-/// them to the chat, or with [thread] into that thread. The caption goes with the first file
-/// and starts as [caption]. Returns whether the user pressed Send.
+/// them to the chat in the order shown, or with [thread] into that thread. Several files
+/// show as a strip of thumbnails, each of which can be taken out. The caption goes with the
+/// last file and starts as [caption]. Returns whether the user pressed Send.
 Future<bool> confirmAndSendFiles(
   BuildContext context,
   WidgetRef ref, {
@@ -25,7 +26,7 @@ Future<bool> confirmAndSendFiles(
 }) async {
   if (files.isEmpty) return false;
   final messenger = ScaffoldMessenger.of(context);
-  final choice = await showDialog<({String caption, bool compress})>(
+  final choice = await showDialog<SendChoice>(
     context: context,
     builder: (_) => _SendFilesDialog(files: files, caption: caption),
   );
@@ -34,13 +35,14 @@ Future<bool> confirmAndSendFiles(
       .value;
   final markdown = ref.read(useMarkdownProvider);
   if (choice == null || timeline == null) return false;
-  for (final (index, file) in files.indexed) {
+  final chosen = choice.files;
+  for (final (index, file) in chosen.indexed) {
     try {
       await timeline.sendFile(
         file.bytes,
         filename: file.name,
         mimeType: file.mimeType,
-        caption: index == 0 && choice.caption.isNotEmpty
+        caption: index == chosen.length - 1 && choice.caption.isNotEmpty
             ? choice.caption
             : null,
         compress: choice.compress,
@@ -57,6 +59,10 @@ Future<bool> confirmAndSendFiles(
   return true;
 }
 
+/// What the send dialog answers on Send: the files left in it, in order, the caption (for
+/// the last file) and whether photos are compressed.
+typedef SendChoice = ({List<PendingFile> files, String caption, bool compress});
+
 class _SendFilesDialog extends StatefulWidget {
   const _SendFilesDialog({required this.files, this.caption = ''});
 
@@ -71,6 +77,7 @@ class _SendFilesDialog extends StatefulWidget {
 
 class _SendFilesDialogState extends State<_SendFilesDialog> {
   late final _caption = TextEditingController(text: widget.caption);
+  late final _files = [...widget.files];
   var _compress = true;
 
   @override
@@ -79,21 +86,33 @@ class _SendFilesDialogState extends State<_SendFilesDialog> {
     super.dispose();
   }
 
-  void _send() =>
-      Navigator.of(context)
-          .pop((caption: _caption.text.trim(), compress: _compress));
+  void _send() => Navigator.of(context).pop<SendChoice>((
+    files: List.unmodifiable(_files),
+    caption: _caption.text.trim(),
+    compress: _compress,
+  ));
+
+  /// Takes the file at [index] out. Only several files show a remove button, so one is
+  /// always left; Cancel drops that.
+  void _remove(int index) => setState(() => _files.removeAt(index));
+
+  String get _title {
+    final files = _files;
+    if (files.length == 1) {
+      return files.single.isImage ? 'Send photo' : 'Send file';
+    }
+    return files.every((file) => file.isImage)
+        ? 'Send ${files.length} photos'
+        : 'Send ${files.length} files';
+  }
 
   @override
   Widget build(BuildContext context) {
-    final files = widget.files;
+    final files = _files;
     final images = files.where((file) => file.isImage).length;
     return AlertDialog(
       key: const Key('sendFiles'),
-      title: Text(
-        files.length == 1
-            ? (files.single.isImage ? 'Send photo' : 'Send file')
-            : 'Send ${files.length} files',
-      ),
+      title: Text(_title),
       content: SizedBox(
         width: 420,
         child: SingleChildScrollView(
@@ -101,7 +120,10 @@ class _SendFilesDialogState extends State<_SendFilesDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final file in files) _Preview(file: file),
+              if (files.length == 1)
+                _Preview(file: files.single)
+              else
+                _Strip(files: files, onRemove: _remove),
               const SizedBox(height: 8),
               // Enter sends, as in the message box; Shift+Enter makes a new line.
               CallbackShortcuts(
@@ -115,7 +137,12 @@ class _SendFilesDialogState extends State<_SendFilesDialog> {
                   autofocus: true,
                   minLines: 1,
                   maxLines: 4,
-                  decoration: const InputDecoration(labelText: 'Caption'),
+                  decoration: InputDecoration(
+                    labelText: 'Caption',
+                    helperText: files.length > 1
+                        ? 'Goes with the last one'
+                        : null,
+                  ),
                 ),
               ),
             ],
@@ -154,6 +181,100 @@ class _SendFilesDialogState extends State<_SendFilesDialog> {
           ],
         ),
       ],
+    );
+  }
+}
+
+/// Several files as a row of thumbnails in the order they are sent, each with a button that
+/// takes it out.
+class _Strip extends StatelessWidget {
+  const _Strip({required this.files, required this.onRemove});
+
+  final List<PendingFile> files;
+  final ValueChanged<int> onRemove;
+
+  static const _side = 96.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return SizedBox(
+      height: _side,
+      child: ListView.separated(
+        key: const Key('send.strip'),
+        scrollDirection: Axis.horizontal,
+        itemCount: files.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        itemBuilder: (context, index) {
+          final file = files[index];
+          return SizedBox(
+            key: Key('send.file.$index'),
+            width: _side,
+            height: _side,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: file.isImage
+                      // Decoded only as big as the tile, so many photos stay cheap.
+                      ? BoxSizedMemoryImage(
+                          file.bytes,
+                          width: _side,
+                          height: _side,
+                          errorBuilder: (_, _, _) =>
+                              const Icon(Icons.broken_image_outlined),
+                        )
+                      : ColoredBox(
+                          color: theme.colorScheme.surfaceContainerHighest,
+                          child: Padding(
+                            padding: const EdgeInsets.all(6),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Icon(Icons.insert_drive_file_outlined),
+                                const SizedBox(height: 4),
+                                Text(
+                                  file.name,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  textAlign: TextAlign.center,
+                                  style: theme.textTheme.bodySmall,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                ),
+                PositionedDirectional(
+                  top: 2,
+                  end: 2,
+                  child: Material(
+                    color: Colors.black54,
+                    shape: const CircleBorder(),
+                    child: InkWell(
+                      key: Key('send.remove.$index'),
+                      customBorder: const CircleBorder(),
+                      onTap: () => onRemove(index),
+                      child: Tooltip(
+                        message: 'Remove ${file.name}',
+                        child: const Padding(
+                          padding: EdgeInsets.all(4),
+                          child: Icon(
+                            Icons.close_rounded,
+                            size: 16,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 }

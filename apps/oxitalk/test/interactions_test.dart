@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/gestures.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
@@ -355,6 +357,83 @@ void main() {
       expect(timeline.calls, [r'edit $mine My better message']);
     }, variant: desktop);
 
+    testWidgets('Up in an empty box edits my last text message; Esc stops', (
+      tester,
+    ) async {
+      final (_, timeline, _) = await _open(tester);
+      final box = find.byKey(const Key('composer.text'));
+      await tester.tap(box);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pumpAndSettle();
+      expect(find.text('Editing'), findsOneWidget);
+      expect(tester.widget<TextField>(box).controller!.text, 'My message');
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('composer.mode')), findsNothing);
+      expect(tester.widget<TextField>(box).controller!.text, isEmpty);
+      expect(timeline.calls, isEmpty);
+    }, variant: desktop);
+
+    testWidgets('Up passes over my photos, deleted messages and the others’', (
+      tester,
+    ) async {
+      await _open(
+        tester,
+        entries: [
+          _message('older', 'Older text', sender: _me),
+          _message('hello', 'Hello there', minute: 1),
+          MediaEntry(
+            id: 'photo',
+            sender: _me,
+            time: DateTime(2026, 10, 20, 9, 2),
+            isOwn: true,
+            media: const MediaInfo(
+              kind: MediaKind.image,
+              source: 'mxc://acme.com/photo',
+              filename: 'photo.jpg',
+            ),
+            meta: const EventMeta(eventId: r'$photo', isEditable: true),
+          ),
+          RedactedEntry(
+            id: 'gone',
+            sender: _me,
+            time: DateTime(2026, 10, 20, 9, 3),
+            meta: const EventMeta(eventId: r'$gone'),
+          ),
+          _message('bob', 'Last from Bob', minute: 4),
+        ],
+      );
+      final box = find.byKey(const Key('composer.text'));
+      await tester.tap(box);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pumpAndSettle();
+      expect(find.text('Editing'), findsOneWidget);
+      expect(tester.widget<TextField>(box).controller!.text, 'Older text');
+    }, variant: desktop);
+
+    testWidgets('Up with text in the box edits nothing', (tester) async {
+      await _open(tester);
+      final box = find.byKey(const Key('composer.text'));
+      await tester.enterText(box, 'Draft');
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('composer.mode')), findsNothing);
+      expect(tester.widget<TextField>(box).controller!.text, 'Draft');
+    }, variant: desktop);
+
+    testWidgets('Up with no text message of mine edits nothing', (
+      tester,
+    ) async {
+      await _open(tester, entries: [_message('hello', 'Hello there')]);
+      final box = find.byKey(const Key('composer.text'));
+      await tester.tap(box);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('composer.mode')), findsNothing);
+      expect(tester.widget<TextField>(box).controller!.text, isEmpty);
+    }, variant: desktop);
+
     testWidgets('someone else’s message has no Edit and, for a member, no '
         'Delete', (tester) async {
       await _open(tester);
@@ -435,8 +514,8 @@ void main() {
   });
 
   group('files', () {
-    testWidgets('📎 picks files; the dialog sends them with a caption, '
-        'compressed', (tester) async {
+    testWidgets('📎 picks files; the dialog sends them in order, the caption '
+        'with the last, compressed', (tester) async {
       final (_, timeline, files) = await _open(tester);
       files.picked = [
         PendingFile('beach.png', 'image/png', png),
@@ -449,8 +528,8 @@ void main() {
       await tester.tap(find.byKey(const Key('send.confirm')));
       await tester.pumpAndSettle();
       expect(timeline.files, {
-        'beach.png': ('Holiday', true),
-        'notes.txt': (null, true),
+        'beach.png': (null, true),
+        'notes.txt': ('Holiday', true),
       });
     }, variant: desktop);
 
@@ -482,6 +561,98 @@ void main() {
       },
       variant: TargetPlatformVariant.only(TargetPlatform.android),
     );
+
+    testWidgets(
+      'several photos from the gallery: all in the dialog, sent in order, the '
+      'caption only on the last',
+      (tester) async {
+        final (_, timeline, files) = await _open(tester);
+        files.pickedMedia = [
+          PendingFile('one.jpg', 'image/jpeg', png),
+          PendingFile('two.jpg', 'image/jpeg', png),
+          PendingFile('three.jpg', 'image/jpeg', png),
+        ];
+        await tester.tap(find.byKey(const Key('composer.attach')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('attach.gallery')));
+        await tester.pumpAndSettle();
+        expect(find.text('Send 3 photos'), findsOneWidget);
+        for (var index = 0; index < 3; index++) {
+          expect(find.byKey(Key('send.file.$index')), findsOneWidget);
+        }
+        await tester.enterText(find.byKey(const Key('send.caption')), 'Trip');
+        await tester.tap(find.byKey(const Key('send.confirm')));
+        await tester.pumpAndSettle();
+        expect(timeline.files.keys, ['one.jpg', 'two.jpg', 'three.jpg']);
+        expect(timeline.files, {
+          'one.jpg': (null, true),
+          'two.jpg': (null, true),
+          'three.jpg': ('Trip', true),
+        });
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.android),
+    );
+
+    testWidgets(
+      'a photo taken out of the dialog is not sent; the caption goes on the '
+      'new last one',
+      (tester) async {
+        final (_, timeline, files) = await _open(tester);
+        files.pickedMedia = [
+          PendingFile('one.jpg', 'image/jpeg', png),
+          PendingFile('two.jpg', 'image/jpeg', png),
+          PendingFile('three.jpg', 'image/jpeg', png),
+        ];
+        await tester.tap(find.byKey(const Key('composer.attach')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('attach.gallery')));
+        await tester.pumpAndSettle();
+        // The last one out: the caption moves to the one before it.
+        await tester.tap(find.byKey(const Key('send.remove.2')));
+        await tester.pumpAndSettle();
+        expect(find.text('Send 2 photos'), findsOneWidget);
+        expect(find.byKey(const Key('send.file.2')), findsNothing);
+        await tester.enterText(find.byKey(const Key('send.caption')), 'Trip');
+        await tester.tap(find.byKey(const Key('send.confirm')));
+        await tester.pumpAndSettle();
+        expect(timeline.files, {
+          'one.jpg': (null, true),
+          'two.jpg': ('Trip', true),
+        });
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.android),
+    );
+
+    testWidgets('taking all but one out leaves the one-photo dialog', (
+      tester,
+    ) async {
+      final (_, timeline, files) = await _open(tester);
+      files.picked = [
+        PendingFile('one.png', 'image/png', png),
+        PendingFile('two.png', 'image/png', png),
+      ];
+      await tester.tap(find.byKey(const Key('composer.attach')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('send.remove.0')));
+      await tester.pumpAndSettle();
+      expect(find.text('Send photo'), findsOneWidget);
+      expect(find.byKey(const Key('send.strip')), findsNothing);
+      await tester.tap(find.byKey(const Key('send.confirm')));
+      await tester.pumpAndSettle();
+      expect(timeline.files.keys, ['two.png']);
+    }, variant: desktop);
+
+    testWidgets('a pick that fails says so instead of doing nothing', (
+      tester,
+    ) async {
+      final (_, timeline, files) = await _open(tester);
+      files.pickError = const FileSystemException('Cannot open file', '/x');
+      await tester.tap(find.byKey(const Key('composer.attach')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Can’t attach'), findsOneWidget);
+      expect(find.byKey(const Key('sendFiles')), findsNothing);
+      expect(timeline.files, isEmpty);
+    }, variant: desktop);
 
     testWidgets('closing the attach sheet sends nothing', (tester) async {
       final (_, timeline, files) = await _open(tester);
