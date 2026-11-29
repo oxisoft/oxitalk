@@ -28,6 +28,7 @@ pub mod room_settings;
 pub mod rooms;
 pub mod search;
 pub mod sections;
+pub mod server_check;
 pub mod server_info;
 pub mod server_updates;
 pub mod session;

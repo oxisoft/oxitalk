@@ -5,6 +5,7 @@ import 'membership.dart';
 import 'models.dart';
 import 'pins.dart';
 import 'search.dart';
+import 'server_check.dart';
 import 'server_info.dart';
 import 'server_updates.dart';
 import 'spaces.dart';
@@ -15,6 +16,7 @@ export 'models.dart';
 export 'notices.dart';
 export 'pins.dart';
 export 'search.dart';
+export 'server_check.dart';
 export 'server_info.dart';
 export 'server_updates.dart';
 export 'spaces.dart';
@@ -55,6 +57,11 @@ final class MatrixFailure implements Exception {
 
 /// The user's accounts: logs in to more of them, and brings back the saved ones.
 abstract interface class MatrixClientFactory {
+  /// What the sign-in checks before it asks for the user name: where [server]'s homeserver
+  /// is, whether it answers as one, and how one signs in to it. [server] is as for [login].
+  /// A server that doesn't answer is told in [ServerCheck.reach], not thrown.
+  Future<ServerCheck> checkServer(String server);
+
   /// Logs in and saves the session as one more account. [server] is a server name
   /// (`matrix.org`) or a homeserver URL. Throws [MatrixFailure] with
   /// [FailureKind.alreadyLoggedIn] if the user is already one of the accounts.

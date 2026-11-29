@@ -46,8 +46,28 @@ final class FakeMatrixClientFactory implements MatrixClientFactory {
 
   FakeSession? lastLogin;
 
+  /// What [checkServer] answers for a server; a Matrix server with password sign-in at
+  /// `https://<server>` when it has no entry.
+  final Map<String, ServerCheck> servers = {};
+
+  /// Holds [checkServer] until completed, so a test sees it busy.
+  Completer<void>? serverCheckGate;
+
+  /// Every server [checkServer] was asked about, in order.
+  final List<String> checkedServers = [];
+
+  /// The server of the last [login].
+  String? lastLoginServer;
+
   @override
   final List<String> unopened = [];
+
+  @override
+  Future<ServerCheck> checkServer(String server) async {
+    checkedServers.add(server);
+    await serverCheckGate?.future;
+    return servers[server] ?? ServerCheck.password('https://$server');
+  }
 
   @override
   Future<MatrixSession> login({
@@ -55,6 +75,7 @@ final class FakeMatrixClientFactory implements MatrixClientFactory {
     required String username,
     required String password,
   }) async {
+    lastLoginServer = server;
     if (password != this.password) {
       throw const MatrixFailure(FailureKind.forbidden, 'Invalid password');
     }
