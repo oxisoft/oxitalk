@@ -357,6 +357,83 @@ void main() {
       expect(timeline.calls, [r'edit $mine My better message']);
     }, variant: desktop);
 
+    testWidgets('Up in an empty box edits my last text message; Esc stops', (
+      tester,
+    ) async {
+      final (_, timeline, _) = await _open(tester);
+      final box = find.byKey(const Key('composer.text'));
+      await tester.tap(box);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pumpAndSettle();
+      expect(find.text('Editing'), findsOneWidget);
+      expect(tester.widget<TextField>(box).controller!.text, 'My message');
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('composer.mode')), findsNothing);
+      expect(tester.widget<TextField>(box).controller!.text, isEmpty);
+      expect(timeline.calls, isEmpty);
+    }, variant: desktop);
+
+    testWidgets('Up passes over my photos, deleted messages and the others’', (
+      tester,
+    ) async {
+      await _open(
+        tester,
+        entries: [
+          _message('older', 'Older text', sender: _me),
+          _message('hello', 'Hello there', minute: 1),
+          MediaEntry(
+            id: 'photo',
+            sender: _me,
+            time: DateTime(2026, 10, 20, 9, 2),
+            isOwn: true,
+            media: const MediaInfo(
+              kind: MediaKind.image,
+              source: 'mxc://acme.com/photo',
+              filename: 'photo.jpg',
+            ),
+            meta: const EventMeta(eventId: r'$photo', isEditable: true),
+          ),
+          RedactedEntry(
+            id: 'gone',
+            sender: _me,
+            time: DateTime(2026, 10, 20, 9, 3),
+            meta: const EventMeta(eventId: r'$gone'),
+          ),
+          _message('bob', 'Last from Bob', minute: 4),
+        ],
+      );
+      final box = find.byKey(const Key('composer.text'));
+      await tester.tap(box);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pumpAndSettle();
+      expect(find.text('Editing'), findsOneWidget);
+      expect(tester.widget<TextField>(box).controller!.text, 'Older text');
+    }, variant: desktop);
+
+    testWidgets('Up with text in the box edits nothing', (tester) async {
+      await _open(tester);
+      final box = find.byKey(const Key('composer.text'));
+      await tester.enterText(box, 'Draft');
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('composer.mode')), findsNothing);
+      expect(tester.widget<TextField>(box).controller!.text, 'Draft');
+    }, variant: desktop);
+
+    testWidgets('Up with no text message of mine edits nothing', (
+      tester,
+    ) async {
+      await _open(tester, entries: [_message('hello', 'Hello there')]);
+      final box = find.byKey(const Key('composer.text'));
+      await tester.tap(box);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('composer.mode')), findsNothing);
+      expect(tester.widget<TextField>(box).controller!.text, isEmpty);
+    }, variant: desktop);
+
     testWidgets('someone else’s message has no Edit and, for a member, no '
         'Delete', (tester) async {
       await _open(tester);
