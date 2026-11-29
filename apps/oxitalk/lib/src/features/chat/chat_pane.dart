@@ -2229,6 +2229,11 @@ class _ComposerState extends ConsumerState<Composer> {
             : 'Can’t attach: ${error.message ?? error.code}',
       );
       return;
+    } on Object catch (error) {
+      // Reading a picked file can fail too (a photo the picker could not save): say so
+      // rather than doing nothing, which is all an unawaited error does.
+      _showError('Can’t attach: $error');
+      return;
     }
     if (!mounted || files.isEmpty) return;
     await _sendFiles(files);

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/gestures.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
@@ -435,8 +437,8 @@ void main() {
   });
 
   group('files', () {
-    testWidgets('📎 picks files; the dialog sends them with a caption, '
-        'compressed', (tester) async {
+    testWidgets('📎 picks files; the dialog sends them in order, the caption '
+        'with the last, compressed', (tester) async {
       final (_, timeline, files) = await _open(tester);
       files.picked = [
         PendingFile('beach.png', 'image/png', png),
@@ -449,8 +451,8 @@ void main() {
       await tester.tap(find.byKey(const Key('send.confirm')));
       await tester.pumpAndSettle();
       expect(timeline.files, {
-        'beach.png': ('Holiday', true),
-        'notes.txt': (null, true),
+        'beach.png': (null, true),
+        'notes.txt': ('Holiday', true),
       });
     }, variant: desktop);
 
@@ -482,6 +484,98 @@ void main() {
       },
       variant: TargetPlatformVariant.only(TargetPlatform.android),
     );
+
+    testWidgets(
+      'several photos from the gallery: all in the dialog, sent in order, the '
+      'caption only on the last',
+      (tester) async {
+        final (_, timeline, files) = await _open(tester);
+        files.pickedMedia = [
+          PendingFile('one.jpg', 'image/jpeg', png),
+          PendingFile('two.jpg', 'image/jpeg', png),
+          PendingFile('three.jpg', 'image/jpeg', png),
+        ];
+        await tester.tap(find.byKey(const Key('composer.attach')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('attach.gallery')));
+        await tester.pumpAndSettle();
+        expect(find.text('Send 3 photos'), findsOneWidget);
+        for (var index = 0; index < 3; index++) {
+          expect(find.byKey(Key('send.file.$index')), findsOneWidget);
+        }
+        await tester.enterText(find.byKey(const Key('send.caption')), 'Trip');
+        await tester.tap(find.byKey(const Key('send.confirm')));
+        await tester.pumpAndSettle();
+        expect(timeline.files.keys, ['one.jpg', 'two.jpg', 'three.jpg']);
+        expect(timeline.files, {
+          'one.jpg': (null, true),
+          'two.jpg': (null, true),
+          'three.jpg': ('Trip', true),
+        });
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.android),
+    );
+
+    testWidgets(
+      'a photo taken out of the dialog is not sent; the caption goes on the '
+      'new last one',
+      (tester) async {
+        final (_, timeline, files) = await _open(tester);
+        files.pickedMedia = [
+          PendingFile('one.jpg', 'image/jpeg', png),
+          PendingFile('two.jpg', 'image/jpeg', png),
+          PendingFile('three.jpg', 'image/jpeg', png),
+        ];
+        await tester.tap(find.byKey(const Key('composer.attach')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('attach.gallery')));
+        await tester.pumpAndSettle();
+        // The last one out: the caption moves to the one before it.
+        await tester.tap(find.byKey(const Key('send.remove.2')));
+        await tester.pumpAndSettle();
+        expect(find.text('Send 2 photos'), findsOneWidget);
+        expect(find.byKey(const Key('send.file.2')), findsNothing);
+        await tester.enterText(find.byKey(const Key('send.caption')), 'Trip');
+        await tester.tap(find.byKey(const Key('send.confirm')));
+        await tester.pumpAndSettle();
+        expect(timeline.files, {
+          'one.jpg': (null, true),
+          'two.jpg': ('Trip', true),
+        });
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.android),
+    );
+
+    testWidgets('taking all but one out leaves the one-photo dialog', (
+      tester,
+    ) async {
+      final (_, timeline, files) = await _open(tester);
+      files.picked = [
+        PendingFile('one.png', 'image/png', png),
+        PendingFile('two.png', 'image/png', png),
+      ];
+      await tester.tap(find.byKey(const Key('composer.attach')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('send.remove.0')));
+      await tester.pumpAndSettle();
+      expect(find.text('Send photo'), findsOneWidget);
+      expect(find.byKey(const Key('send.strip')), findsNothing);
+      await tester.tap(find.byKey(const Key('send.confirm')));
+      await tester.pumpAndSettle();
+      expect(timeline.files.keys, ['two.png']);
+    }, variant: desktop);
+
+    testWidgets('a pick that fails says so instead of doing nothing', (
+      tester,
+    ) async {
+      final (_, timeline, files) = await _open(tester);
+      files.pickError = const FileSystemException('Cannot open file', '/x');
+      await tester.tap(find.byKey(const Key('composer.attach')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Can’t attach'), findsOneWidget);
+      expect(find.byKey(const Key('sendFiles')), findsNothing);
+      expect(timeline.files, isEmpty);
+    }, variant: desktop);
 
     testWidgets('closing the attach sheet sends nothing', (tester) async {
       final (_, timeline, files) = await _open(tester);

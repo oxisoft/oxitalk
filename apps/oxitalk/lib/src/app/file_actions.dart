@@ -94,14 +94,7 @@ final class SystemFileActions implements FileActions {
   const SystemFileActions();
 
   @override
-  Future<List<PendingFile>> pickFiles() async => [
-    for (final file in await openFiles())
-      PendingFile(
-        file.name,
-        file.mimeType ?? mimeTypeOf(file.name),
-        await file.readAsBytes(),
-      ),
-  ];
+  Future<List<PendingFile>> pickFiles() async => _read(await openFiles());
 
   /// The gallery and the camera. On Android, the system photo picker rather than the
   /// documents app: it needs no permission and shows photos, not "Recent files".
@@ -111,18 +104,39 @@ final class SystemFileActions implements FileActions {
     return ImagePicker();
   }
 
-  static Future<List<PendingFile>> _read(Iterable<XFile> files) async => [
-    for (final file in files)
-      PendingFile(
-        file.name,
-        file.mimeType ?? mimeTypeOf(file.name),
-        await file.readAsBytes(),
-      ),
-  ];
+  /// The picked [files], read. One that can't be read is left out rather than losing every
+  /// file of a multiple pick, and so is an empty one with [media] (image_picker on iOS hands
+  /// back a missing or empty file when it fails to save a photo); only when none can be read
+  /// is that an error.
+  static Future<List<PendingFile>> _read(
+    Iterable<XFile> files, {
+    bool media = false,
+  }) async {
+    final read = <PendingFile>[];
+    FileSystemException? failure;
+    for (final file in files) {
+      try {
+        final bytes = await file.readAsBytes();
+        if (media && bytes.isEmpty) {
+          failure ??= FileSystemException('Empty file', file.path);
+          continue;
+        }
+        read.add(
+          PendingFile(file.name, file.mimeType ?? mimeTypeOf(file.name), bytes),
+        );
+      } on FileSystemException catch (error) {
+        failure ??= error;
+      }
+    }
+    if (read.isEmpty && failure != null) throw failure;
+    return read;
+  }
 
   @override
-  Future<List<PendingFile>> pickMedia() async =>
-      _read(await _picker.pickMultipleMedia(requestFullMetadata: false));
+  Future<List<PendingFile>> pickMedia() async => _read(
+    await _picker.pickMultipleMedia(requestFullMetadata: false),
+    media: true,
+  );
 
   @override
   Future<List<PendingFile>> takePhoto() async => _read([
@@ -130,7 +144,7 @@ final class SystemFileActions implements FileActions {
       source: ImageSource.camera,
       requestFullMetadata: false,
     ),
-  ]);
+  ], media: true);
 
   @override
   Future<List<PendingFile>> recordVideo() async =>
@@ -208,8 +222,16 @@ final class FakeFileActions implements FileActions {
   /// What is on the clipboard.
   Uint8List? clipboard;
 
+  /// What [pickFiles] and [pickMedia] throw instead, if set: a pick that fails.
+  Exception? pickError;
+
   @override
-  Future<List<PendingFile>> pickFiles() async => picked;
+  Future<List<PendingFile>> pickFiles() async => _picked(picked);
+
+  List<PendingFile> _picked(List<PendingFile> files) {
+    if (pickError case final error?) throw error;
+    return files;
+  }
 
   /// What [pickMedia], [takePhoto] and [recordVideo] answer.
   List<PendingFile> pickedMedia = const [];
@@ -217,7 +239,7 @@ final class FakeFileActions implements FileActions {
   List<PendingFile> video = const [];
 
   @override
-  Future<List<PendingFile>> pickMedia() async => pickedMedia;
+  Future<List<PendingFile>> pickMedia() async => _picked(pickedMedia);
 
   @override
   Future<List<PendingFile>> takePhoto() async => photo;

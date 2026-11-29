@@ -182,8 +182,8 @@ void main() {
       await tester.tap(find.byKey(const Key('send.confirm')));
       await tester.pumpAndSettle();
       expect(session.timelines[_bob]!.files, {
-        'beach.png': ('From the trip', true),
-        'report.zip': (null, true),
+        'beach.png': (null, true),
+        'report.zip': ('From the trip', true),
       });
       // Sent with the files, so gone from the box.
       expect(_composerValue(tester), isEmpty);
