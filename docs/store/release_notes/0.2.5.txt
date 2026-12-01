@@ -1,0 +1,1 @@
+Send several photos at once: pick them in the gallery, check them in one preview and add a caption to the last one. Signing in now goes step by step (server, username, password) and tells you right away if the server address is wrong. On desktop, press Up in an empty message box to edit your last message. Security updates in the encryption and networking libraries.
