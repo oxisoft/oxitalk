@@ -239,7 +239,7 @@ abstract final class OxiButtons {
     minimumSize: const WidgetStatePropertyAll(Size(64, height)),
     padding: const WidgetStatePropertyAll(padding),
     iconSize: const WidgetStatePropertyAll(iconSize),
-    textStyle: const WidgetStatePropertyAll(label),
+    textStyle: WidgetStatePropertyAll(label),
     elevation: const WidgetStatePropertyAll(0),
     shadowColor: const WidgetStatePropertyAll(Colors.transparent),
     surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
