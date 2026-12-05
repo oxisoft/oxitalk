@@ -33,8 +33,11 @@ android {
 
     defaultConfig {
         applicationId = "io.oxisoft.oxitalk"
-        // OxiTalk supports only current OS versions: Android 16 minimum, Android 17 target.
-        minSdk = 34
+        // Android 13 minimum, Android 17 target. Checked for 13 (TA-46): the Kotlin code uses
+        // nothing newer than API 31, the plugins need 21-24, and every native library resolves
+        // against API 33 (the Rust core is compiled for API 35 by native_toolchain_rust, so check
+        // the finished APK's .so files with llvm-nm before lowering this again).
+        minSdk = 33
         targetSdk = 37
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
         // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
