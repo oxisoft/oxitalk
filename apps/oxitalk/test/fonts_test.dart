@@ -35,7 +35,7 @@ void main() {
       'assets/fonts/OpenSans.ttf',
       'assets/fonts/OpenSans-Italic.ttf',
     ]);
-    await _load(emojiFont, ['assets/fonts/NotoColorEmoji.ttf']);
+    await _load(notoEmojiFont, ['assets/fonts/NotoColorEmoji.ttf']);
   });
 
   test('spaces and digits come from the text font, not the emoji font', () {
@@ -48,6 +48,16 @@ void main() {
     final code = codeStyle.fontFamilyFallback!;
     expect(code.indexOf(textFont), lessThan(code.indexOf(emojiFont)));
   });
+
+  test(
+    'Windows draws emoji with its own font, the others with the bundled one',
+    () {
+      // Windows draws nothing for the bundled COLRv1-only Noto font (TA-47).
+      expect(emojiFontFor(windows: true), windowsEmojiFont);
+      expect(emojiFontFor(windows: false), notoEmojiFont);
+      expect(emojiFont, Platform.isWindows ? windowsEmojiFont : notoEmojiFont);
+    },
+  );
 
   // Only Linux's headless test renderer applies the font fallback to an emoji; on the Windows
   // and macOS runners it draws nothing (0 coloured pixels), while the app shows them.

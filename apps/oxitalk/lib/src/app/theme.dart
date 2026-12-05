@@ -1,3 +1,5 @@
+import 'dart:io';
+
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
@@ -213,7 +215,7 @@ abstract final class OxiButtons {
   static const height = 40.0;
   static const padding = EdgeInsets.symmetric(horizontal: 16);
   static const iconSize = 18.0;
-  static const label = TextStyle(
+  static final label = TextStyle(
     // A button's text style replaces the theme's, font included.
     fontFamily: textFont,
     fontFamilyFallback: [emojiFont],
@@ -363,11 +365,23 @@ const textFont = 'Open Sans';
 
 /// The bundled colour emoji font, for every emoji the text font lacks. It also has a space,
 /// digits, `#` and `*` (for keycap emoji), so it must never stand in for a missing text font.
-const emojiFont = 'Noto Color Emoji';
+const notoEmojiFont = 'Noto Color Emoji';
+
+/// Windows' own colour emoji font. Windows draws nothing for the bundled Noto font: it has
+/// only COLRv1 colour glyphs and no outlines (TA-47, seen on Windows Server 2025 / Windows 11).
+/// Segoe UI Emoji has no flags: a flag shows as its two letters, as in other Windows apps.
+const windowsEmojiFont = 'Segoe UI Emoji';
+
+/// The emoji font on a platform: Windows' own there, the bundled one everywhere else.
+String emojiFontFor({required bool windows}) =>
+    windows ? windowsEmojiFont : notoEmojiFont;
+
+/// The emoji font on this platform, last in every font fallback list.
+final emojiFont = emojiFontFor(windows: Platform.isWindows);
 
 /// Code, in the platform's monospaced font: `monospace` names it on Linux and Android,
 /// the others by name; the text font if none is there.
-const codeStyle = TextStyle(
+final codeStyle = TextStyle(
   fontFamily: 'monospace',
   fontFamilyFallback: [
     'Menlo',
@@ -437,7 +451,7 @@ ThemeData oxiTheme(Brightness brightness) {
   return ThemeData(
     useMaterial3: true,
     fontFamily: textFont,
-    fontFamilyFallback: const [emojiFont],
+    fontFamilyFallback: [emojiFont],
     colorScheme: scheme,
     extensions: [p],
     scaffoldBackgroundColor: p.panel,
@@ -547,7 +561,7 @@ ThemeData oxiTheme(Brightness brightness) {
               : p.text,
         ),
         side: WidgetStatePropertyAll(BorderSide(color: OxiButtons.outline(p))),
-        textStyle: const WidgetStatePropertyAll(OxiButtons.label),
+        textStyle: WidgetStatePropertyAll(OxiButtons.label),
       ),
     ),
     iconButtonTheme: IconButtonThemeData(
