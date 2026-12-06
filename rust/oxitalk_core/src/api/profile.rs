@@ -14,7 +14,11 @@ use matrix_sdk::{
 use mime::Mime;
 use tokio::sync::mpsc;
 
-use super::{error::CoreError, session::Session};
+use super::{
+    error::CoreError,
+    server_info::{Answer, Auth, Prober, parse_capabilities},
+    session::Session,
+};
 use crate::frb_generated::StreamSink;
 
 /// How long a change of the user's own member events is let settle before the profile is
@@ -138,6 +142,39 @@ impl Session {
     /// As the server answers.
     pub async fn remove_avatar(&self) -> Result<(), CoreError> {
         Ok(self.client.account().set_avatar_url(None).await?)
+    }
+
+    /// Makes `name` the user's display name, the name everyone they chat with sees. Blank
+    /// removes it, so others see the Matrix ID instead.
+    ///
+    /// # Errors
+    ///
+    /// As the server answers (it may not let users change their name).
+    pub async fn set_display_name(&self, name: String) -> Result<(), CoreError> {
+        let name = name.trim();
+        let name = (!name.is_empty()).then_some(name);
+        Ok(self.client.account().set_display_name(name).await?)
+    }
+
+    /// Whether the server lets the user change their display name. `true` when it doesn't
+    /// say or can't be asked: the spec's default, and a refusal still shows when trying.
+    pub async fn can_set_display_name(&self) -> bool {
+        let probe = Prober {
+            http: self.client.http_client().clone(),
+            base: self
+                .client
+                .homeserver()
+                .as_str()
+                .trim_end_matches('/')
+                .to_owned(),
+            token: self.client.access_token(),
+        };
+        probe
+            .get("/_matrix/client/v3/capabilities", Auth::Yes)
+            .await
+            .as_ref()
+            .and_then(Answer::ok_json)
+            .is_none_or(|body| parse_capabilities(body).set_display_name)
     }
 
     /// The emojis the user used lately, the last used first; kept in the account like

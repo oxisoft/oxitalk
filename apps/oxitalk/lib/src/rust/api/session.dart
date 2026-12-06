@@ -122,6 +122,10 @@ abstract class Session implements RustOpaqueInterface {
   /// `notifications.room` power level).
   Future<bool> canMentionRoom({required String roomId});
 
+  /// Whether the server lets the user change their display name. `true` when it doesn't
+  /// say or can't be asked: the spec's default, and a refusal still shows when trying.
+  Future<bool> canSetDisplayName();
+
   /// Whether the user may add a Jitsi conference to the room (send its widget state event).
   ///
   /// # Errors
@@ -751,6 +755,14 @@ abstract class Session implements RustOpaqueInterface {
     required bool oneToOne,
     required RoomNotificationMode mode,
   });
+
+  /// Makes `name` the user's display name, the name everyone they chat with sees. Blank
+  /// removes it, so others see the Matrix ID instead.
+  ///
+  /// # Errors
+  ///
+  /// As the server answers (it may not let users change their name).
+  Future<void> setDisplayName({required String name});
 
   /// Whether an invitation to a room notifies.
   ///

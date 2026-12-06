@@ -564,6 +564,15 @@ final class RustMatrixSession implements MatrixSession {
   }
 
   @override
+  Future<void> setDisplayName(String name) async {
+    await guarded(() => _session.setDisplayName(name: name));
+    await _refreshProfile();
+  }
+
+  @override
+  Future<bool> canSetDisplayName() => _session.canSetDisplayName();
+
+  @override
   Future<Uint8List> thumbnail(String mxcUrl, int size) =>
       guarded(() => _session.thumbnail(mxcUri: mxcUrl, size: size));
 

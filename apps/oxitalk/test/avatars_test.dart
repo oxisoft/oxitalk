@@ -211,6 +211,53 @@ void main() {
     expect(find.byKey(const Key('localPicture.$_me')), findsWidgets);
   });
 
+  testWidgets('Settings change and clear the display name', (tester) async {
+    final session = _session(profile: const Profile(displayName: 'Me'));
+    await pumpApp(
+      tester,
+      FakeMatrixClientFactory(saved: [session]),
+      size: _wide,
+    );
+    await tester.tap(find.byKey(const Key('rail.settings')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('settings.setDisplayName')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('settings.displayName')),
+      '  Alex  ',
+    );
+    await tester.tap(find.byKey(const Key('settings.saveDisplayName')));
+    await tester.pumpAndSettle();
+    expect(session.ownProfile.value.displayName, 'Alex');
+    expect(find.textContaining('Alex. Everyone'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('settings.setDisplayName')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('settings.displayName')), '');
+    await tester.tap(find.byKey(const Key('settings.saveDisplayName')));
+    await tester.pumpAndSettle();
+    expect(session.ownProfile.value.displayName, isNull);
+  });
+
+  testWidgets('the name can’t be changed when the server forbids it', (
+    tester,
+  ) async {
+    final session = _session()..displayNameAllowed = false;
+    await pumpApp(
+      tester,
+      FakeMatrixClientFactory(saved: [session]),
+      size: _wide,
+    );
+    await tester.tap(find.byKey(const Key('rail.settings')));
+    await tester.pumpAndSettle();
+    final button = tester.widget<OutlinedButton>(
+      find.byKey(const Key('settings.setDisplayName')),
+    );
+    expect(button.onPressed, isNull);
+    expect(find.textContaining('doesn’t let you change it'), findsOneWidget);
+  });
+
   testWidgets('logging out forgets the picture on this device', (tester) async {
     final pictures = MemoryAccountPictures()..locals[_me] = png;
     await pumpApp(

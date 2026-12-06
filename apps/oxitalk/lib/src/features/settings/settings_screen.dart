@@ -977,8 +977,8 @@ class _DiagnosticsSettings extends ConsumerWidget {
   }
 }
 
-/// The account's profile picture, which everyone sees, and the picture that marks it on this
-/// device only.
+/// The account's display name and profile picture, which everyone sees, and the picture
+/// that marks it on this device only.
 class _AccountPictures extends ConsumerStatefulWidget {
   const _AccountPictures({required this.account, super.key});
 
@@ -996,22 +996,37 @@ class _AccountPicturesState extends ConsumerState<_AccountPictures> {
   MatrixSession? get _session =>
       ref.read(accountsProvider).value?.byId(_account);
 
+  /// Whether the server lets the user change their name; asked once.
+  late final Future<bool> _canSetName =
+      _session?.canSetDisplayName() ?? Future.value(true);
+
   /// Runs [change], showing a failure instead of throwing it.
-  Future<void> _run(Future<void> Function() change) async {
+  Future<void> _run(
+    Future<void> Function() change, {
+    String what = 'the picture',
+  }) async {
     setState(() => _busy = true);
     try {
       await change();
     } on MatrixFailure catch (failure) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Can’t change the picture: ${failure.kind.name}'),
-          ),
+          SnackBar(content: Text('Can’t change $what: ${failure.kind.name}')),
         );
       }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<void> _setDisplayName(String current) async {
+    final name = await showDialog<String>(
+      context: context,
+      builder: (_) => _DisplayNameDialog(current: current),
+    );
+    final session = _session;
+    if (name == null || name == current || session == null) return;
+    await _run(() => session.setDisplayName(name), what: 'the name');
   }
 
   Future<PickedImage?> _pick() => ref.read(pickImageProvider)();
@@ -1053,6 +1068,30 @@ class _AccountPicturesState extends ConsumerState<_AccountPictures> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        FutureBuilder<bool>(
+          future: _canSetName,
+          builder: (context, allowed) {
+            final canSet = allowed.data ?? true;
+            return _ActionRow(
+              leading: const IconAvatar(icon: Icons.badge_outlined),
+              title: 'Name',
+              subtitle: [
+                profile?.displayName ?? 'Not set, so others see your Matrix ID',
+                if (canSet)
+                  'Everyone you chat with sees it.'
+                else
+                  'Your server doesn’t let you change it.',
+              ].join('. '),
+              actions: OutlinedButton(
+                key: const Key('settings.setDisplayName'),
+                onPressed: _busy || !canSet
+                    ? null
+                    : () => _setDisplayName(profile?.displayName ?? ''),
+                child: const Text('Change'),
+              ),
+            );
+          },
+        ),
         _ActionRow(
           leading: MatrixAvatar(
             account: _account,
@@ -1113,6 +1152,55 @@ class _AccountPicturesState extends ConsumerState<_AccountPictures> {
       ],
     );
   }
+}
+
+/// Asks for a new display name; pops it trimmed, or nothing when cancelled.
+class _DisplayNameDialog extends StatefulWidget {
+  const _DisplayNameDialog({required this.current});
+
+  final String current;
+
+  @override
+  State<_DisplayNameDialog> createState() => _DisplayNameDialogState();
+}
+
+class _DisplayNameDialogState extends State<_DisplayNameDialog> {
+  late final _name = TextEditingController(text: widget.current);
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  void _save() => Navigator.of(context).pop(_name.text.trim());
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Your name'),
+    content: TextField(
+      key: const Key('settings.displayName'),
+      controller: _name,
+      autofocus: true,
+      maxLength: 100,
+      decoration: const InputDecoration(
+        labelText: 'Name',
+        helperText: 'Leave it empty to show your Matrix ID instead.',
+      ),
+      onSubmitted: (_) => _save(),
+    ),
+    actions: [
+      OutlinedButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text('Cancel'),
+      ),
+      FilledButton(
+        key: const Key('settings.saveDisplayName'),
+        onPressed: _save,
+        child: const Text('Save'),
+      ),
+    ],
+  );
 }
 
 /// Logging out of [account], the last row of the Account section; the account itself is

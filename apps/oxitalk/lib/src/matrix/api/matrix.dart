@@ -180,6 +180,14 @@ abstract interface class MatrixSession {
 
   Future<void> removeAvatar();
 
+  /// Makes [name] the user's display name, which everyone they chat with sees; blank
+  /// removes it.
+  Future<void> setDisplayName(String name);
+
+  /// Whether the server lets the user change their display name (`true` when it doesn't
+  /// say).
+  Future<bool> canSetDisplayName();
+
   /// A square thumbnail of the picture at [mxcUrl], about [size] pixels wide, as encoded
   /// image bytes.
   Future<Uint8List> thumbnail(String mxcUrl, int size);

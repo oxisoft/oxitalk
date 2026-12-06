@@ -411,6 +411,24 @@ final class FakeSession implements MatrixSession {
   Future<void> removeAvatar() async =>
       ownProfile.value = Profile(displayName: ownProfile.value.displayName);
 
+  /// Whether the fake server lets the user change their display name.
+  bool displayNameAllowed = true;
+
+  @override
+  Future<void> setDisplayName(String name) async {
+    if (!displayNameAllowed) {
+      throw const MatrixFailure(FailureKind.forbidden, 'displayname');
+    }
+    final trimmed = name.trim();
+    ownProfile.value = Profile(
+      displayName: trimmed.isEmpty ? null : trimmed,
+      avatarUrl: ownProfile.value.avatarUrl,
+    );
+  }
+
+  @override
+  Future<bool> canSetDisplayName() async => displayNameAllowed;
+
   @override
   Future<Uint8List> thumbnail(String mxcUrl, int size) async =>
       pictures[mxcUrl] ?? (throw MatrixFailure(FailureKind.network, mxcUrl));
