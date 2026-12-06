@@ -66,6 +66,8 @@ class AttachMenu extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 20),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          // A label on two lines ("Video message") keeps its circle in line.
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             for (final (source, icon, label) in items)
               Expanded(
