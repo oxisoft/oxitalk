@@ -105,6 +105,32 @@ class ChatPane extends ConsumerWidget {
       searching ? search.close() : search.open();
     }
 
+    return LayoutBuilder(
+      builder: (context, constraints) => _scaffold(
+        context,
+        ref,
+        room: room,
+        name: name,
+        typing: typing,
+        searching: searching,
+        toggleSearch: toggleSearch,
+        // A phone: the calls stay, the rest goes in a menu, so the name has room.
+        compact: constraints.maxWidth < compactChatWidth,
+      ),
+    );
+  }
+
+  Widget _scaffold(
+    BuildContext context,
+    WidgetRef ref, {
+    required Room? room,
+    required String name,
+    required String? typing,
+    required bool searching,
+    required VoidCallback toggleSearch,
+    required bool compact,
+  }) {
+    void openThreads() => context.go(Routes.threads(roomId));
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
@@ -114,19 +140,28 @@ class ChatPane extends ConsumerWidget {
         titleSpacing: showBack ? 0 : null,
         actions: [
           CallButtons(account: account, roomId: roomId),
-          IconButton(
-            key: const Key('chat.search'),
-            tooltip: 'Search this chat (Ctrl+F)',
-            isSelected: searching,
-            icon: const Icon(Icons.search_rounded),
-            onPressed: toggleSearch,
-          ),
-          IconButton(
-            key: const Key('chat.threads'),
-            tooltip: 'Threads',
-            icon: const Icon(Icons.forum_outlined),
-            onPressed: () => context.go(Routes.threads(roomId)),
-          ),
+          if (compact)
+            _ChatMenu(
+              searching: searching,
+              onSearch: toggleSearch,
+              onThreads: openThreads,
+              onInfo: () => context.go(Routes.roomInfo(roomId)),
+            )
+          else ...[
+            IconButton(
+              key: const Key('chat.search'),
+              tooltip: 'Search this chat (Ctrl+F)',
+              isSelected: searching,
+              icon: const Icon(Icons.search_rounded),
+              onPressed: toggleSearch,
+            ),
+            IconButton(
+              key: const Key('chat.threads'),
+              tooltip: 'Threads',
+              icon: const Icon(Icons.forum_outlined),
+              onPressed: openThreads,
+            ),
+          ],
         ],
         // The picture and name, and only they, open the chat's info.
         title: Align(
@@ -254,6 +289,63 @@ class ChatPane extends ConsumerWidget {
       files: files,
     );
   }
+}
+
+enum _ChatMenuItem { search, threads, info }
+
+/// The chat header's ⋮ on a phone: what doesn't fit beside the calls.
+class _ChatMenu extends StatelessWidget {
+  const _ChatMenu({
+    required this.searching,
+    required this.onSearch,
+    required this.onThreads,
+    required this.onInfo,
+  });
+
+  final bool searching;
+  final VoidCallback onSearch;
+  final VoidCallback onThreads;
+  final VoidCallback onInfo;
+
+  @override
+  Widget build(BuildContext context) => PopupMenuButton<_ChatMenuItem>(
+    key: const Key('chat.more'),
+    tooltip: 'More',
+    icon: const Icon(Icons.more_vert_rounded),
+    onSelected: (item) => switch (item) {
+      _ChatMenuItem.search => onSearch(),
+      _ChatMenuItem.threads => onThreads(),
+      _ChatMenuItem.info => onInfo(),
+    },
+    itemBuilder: (_) => [
+      PopupMenuItem(
+        key: const Key('chat.search'),
+        value: _ChatMenuItem.search,
+        child: ListTile(
+          leading: Icon(
+            searching ? Icons.search_off_rounded : Icons.search_rounded,
+          ),
+          title: Text(searching ? 'Close search' : 'Search'),
+        ),
+      ),
+      const PopupMenuItem(
+        key: Key('chat.threads'),
+        value: _ChatMenuItem.threads,
+        child: ListTile(
+          leading: Icon(Icons.forum_outlined),
+          title: Text('Threads'),
+        ),
+      ),
+      const PopupMenuItem(
+        key: Key('chat.info'),
+        value: _ChatMenuItem.info,
+        child: ListTile(
+          leading: Icon(Icons.info_outline_rounded),
+          title: Text('Chat info'),
+        ),
+      ),
+    ],
+  );
 }
 
 class TimelineView extends ConsumerStatefulWidget {
@@ -2235,9 +2327,14 @@ class _ComposerState extends ConsumerState<Composer> {
   Future<void> _attach() async {
     final actions = ref.read(fileActionsProvider);
     final source = isTouchPlatform(context)
-        ? await showAttachMenu(context)
+        ? await showAttachMenu(
+            context,
+            // The composer's own video button gives way on a phone.
+            videoMessage: _compact && ref.read(videoMessagesSupportedProvider),
+          )
         : AttachSource.file;
     if (source == null || !mounted) return;
+    if (source == AttachSource.videoMessage) return _recordVideo();
     final List<PendingFile> files;
     try {
       files = await switch (source) {
@@ -2245,6 +2342,7 @@ class _ComposerState extends ConsumerState<Composer> {
         AttachSource.photo => actions.takePhoto(),
         AttachSource.video => actions.recordVideo(),
         AttachSource.file => actions.pickFiles(),
+        AttachSource.videoMessage => throw StateError('recorded above'),
       };
     } on PlatformException catch (error) {
       _showError(
@@ -2426,143 +2524,160 @@ class _ComposerState extends ConsumerState<Composer> {
               _ModeBar(mode: mode, onCancel: () => _setMode(null)),
             Padding(
               padding: const EdgeInsets.fromLTRB(4, 8, 8, 8),
-              child: ListenableBuilder(
-                listenable: Listenable.merge([_voice, _text]),
-                builder: (context, _) => Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    if (_voice.isActive)
-                      Expanded(child: VoiceDraftBar(draft: _voice))
-                    else ...[
-                      IconButton(
-                        key: const Key('composer.attach'),
-                        tooltip: 'Attach',
-                        icon: const Icon(Icons.attach_file_rounded),
-                        onPressed: () => unawaited(_attach()),
-                      ),
-                      Expanded(
-                        child: CallbackShortcuts(
-                          // Enter sends; Shift+Enter makes a new line; Esc drops a reply or
-                          // an edit.
-                          bindings: {
-                            const SingleActivator(
-                              LogicalKeyboardKey.enter,
-                            ): () => suggestions.isEmpty
-                                ? unawaited(_send())
-                                : _pick(suggestions[selected]),
-                            if (suggestions.isNotEmpty) ...{
-                              const SingleActivator(
-                                LogicalKeyboardKey.tab,
-                              ): () =>
-                                  _pick(suggestions[selected]),
-                              const SingleActivator(
-                                LogicalKeyboardKey.arrowDown,
-                              ): () =>
-                                  _moveSelection(1),
-                              const SingleActivator(
-                                LogicalKeyboardKey.arrowUp,
-                              ): () =>
-                                  _moveSelection(-1),
-                              const SingleActivator(
-                                LogicalKeyboardKey.escape,
-                              ): () =>
-                                  setState(() => _dismissed = true),
-                            },
-                            const SingleActivator(
-                              LogicalKeyboardKey.keyV,
-                              control: true,
-                            ): () =>
-                                unawaited(_paste()),
-                            const SingleActivator(
-                              LogicalKeyboardKey.keyV,
-                              meta: true,
-                            ): () =>
-                                unawaited(_paste()),
-                            if (mode != null && suggestions.isEmpty)
-                              const SingleActivator(
-                                LogicalKeyboardKey.escape,
-                              ): () =>
-                                  _setMode(null),
-                            // Up in an empty box edits the user's last text message;
-                            // with text in the box it moves the cursor as usual.
-                            if (mode == null &&
-                                suggestions.isEmpty &&
-                                _text.text.isEmpty)
-                              const SingleActivator(LogicalKeyboardKey.arrowUp):
-                                  _editLast,
-                          },
-                          child: TextField(
-                            key: const Key('composer.text'),
-                            controller: _text,
-                            focusNode: _focus,
-                            minLines: 1,
-                            maxLines: 6,
-                            textCapitalization: TextCapitalization.sentences,
-                            inputFormatters: [_emoticons],
-                            decoration: InputDecoration(
-                              hintText: widget.thread == null
-                                  ? 'Message'
-                                  : 'Reply in thread',
-                              isDense: true,
-                              // Quiet while typing, as the mockup: no outline.
-                              focusedBorder: const OxiInputBorder(cut: 6),
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 11,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      IconButton(
-                        key: const Key('composer.emoji'),
-                        tooltip: 'Emoji',
-                        icon: const Icon(Icons.emoji_emotions_outlined),
-                        onPressed: () => unawaited(_pickEmoji()),
-                      ),
-                    ],
-                    if (_voice.state
-                        case VoiceRecording(locked: true) || VoicePreview())
-                      VoiceDraftActions(draft: _voice)
-                    else if (_voice.isActive ||
-                        (_text.text.trim().isEmpty && mode is! Editing)) ...[
-                      if (!_voice.isActive &&
-                          ref.watch(videoMessagesSupportedProvider))
-                        IconButton(
-                          key: const Key('composer.video'),
-                          tooltip: 'Record a video message',
-                          icon: const Icon(Icons.videocam_outlined),
-                          onPressed: () => unawaited(_recordVideo()),
-                        ),
-                      MicButton(
-                        key: const ValueKey('composer.micButton'),
-                        draft: _voice,
-                      ),
-                    ] else
-                      IconButton(
-                        key: const Key('composer.send'),
-                        tooltip: mode is Editing ? 'Save' : 'Send',
-                        // Yellow under ink, in both themes.
-                        style: IconButton.styleFrom(
-                          backgroundColor: OxiBrand.yellow,
-                          foregroundColor: OxiBrand.ink,
-                          hoverColor: OxiBrand.ink.withValues(alpha: 0.08),
-                          shape: OxiShapes.small,
-                          fixedSize: const Size(44, 40),
-                        ),
-                        icon: Icon(
-                          mode is Editing
-                              ? Icons.check_rounded
-                              : Icons.send_rounded,
-                        ),
-                        onPressed: () => unawaited(_send()),
-                      ),
-                  ],
-                ),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  // A phone: the emoji and attach buttons go into the box and the video
+                  // message into the attach sheet, so the text gets the width, as in
+                  // other phone messengers.
+                  final compact = _compact =
+                      isTouchPlatform(context) &&
+                      constraints.maxWidth < compactChatWidth;
+                  return _composerRow(
+                    context,
+                    mode,
+                    suggestions,
+                    selected,
+                    compact,
+                  );
+                },
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// Whether the composer is laid out for a phone; see [_composerRow].
+  var _compact = false;
+
+  Widget _composerRow(
+    BuildContext context,
+    ComposerMode? mode,
+    List<MentionSuggestion> suggestions,
+    int selected,
+    bool compact,
+  ) {
+    final attach = IconButton(
+      key: const Key('composer.attach'),
+      tooltip: 'Attach',
+      visualDensity: compact ? VisualDensity.compact : null,
+      icon: const Icon(Icons.attach_file_rounded),
+      onPressed: () => unawaited(_attach()),
+    );
+    final emoji = IconButton(
+      key: const Key('composer.emoji'),
+      tooltip: 'Emoji',
+      visualDensity: compact ? VisualDensity.compact : null,
+      icon: const Icon(Icons.emoji_emotions_outlined),
+      onPressed: () => unawaited(_pickEmoji()),
+    );
+    return ListenableBuilder(
+      listenable: Listenable.merge([_voice, _text]),
+      builder: (context, _) => Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          if (_voice.isActive)
+            Expanded(child: VoiceDraftBar(draft: _voice))
+          else ...[
+            if (!compact) attach,
+            Expanded(
+              child: CallbackShortcuts(
+                // Enter sends; Shift+Enter makes a new line; Esc drops a reply or
+                // an edit.
+                bindings: {
+                  const SingleActivator(LogicalKeyboardKey.enter): () =>
+                      suggestions.isEmpty
+                      ? unawaited(_send())
+                      : _pick(suggestions[selected]),
+                  if (suggestions.isNotEmpty) ...{
+                    const SingleActivator(LogicalKeyboardKey.tab): () =>
+                        _pick(suggestions[selected]),
+                    const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
+                        _moveSelection(1),
+                    const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
+                        _moveSelection(-1),
+                    const SingleActivator(LogicalKeyboardKey.escape): () =>
+                        setState(() => _dismissed = true),
+                  },
+                  const SingleActivator(
+                    LogicalKeyboardKey.keyV,
+                    control: true,
+                  ): () =>
+                      unawaited(_paste()),
+                  const SingleActivator(
+                    LogicalKeyboardKey.keyV,
+                    meta: true,
+                  ): () =>
+                      unawaited(_paste()),
+                  if (mode != null && suggestions.isEmpty)
+                    const SingleActivator(LogicalKeyboardKey.escape): () =>
+                        _setMode(null),
+                  // Up in an empty box edits the user's last text message;
+                  // with text in the box it moves the cursor as usual.
+                  if (mode == null && suggestions.isEmpty && _text.text.isEmpty)
+                    const SingleActivator(LogicalKeyboardKey.arrowUp):
+                        _editLast,
+                },
+                child: TextField(
+                  key: const Key('composer.text'),
+                  controller: _text,
+                  focusNode: _focus,
+                  minLines: 1,
+                  maxLines: 6,
+                  textCapitalization: TextCapitalization.sentences,
+                  inputFormatters: [_emoticons],
+                  decoration: InputDecoration(
+                    hintText: widget.thread == null
+                        ? 'Message'
+                        : 'Reply in thread',
+                    isDense: true,
+                    prefixIcon: compact ? emoji : null,
+                    suffixIcon: compact ? attach : null,
+                    // Quiet while typing, as the mockup: no outline.
+                    focusedBorder: const OxiInputBorder(cut: 6),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 11,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            if (!compact) emoji,
+          ],
+          if (_voice.state case VoiceRecording(locked: true) || VoicePreview())
+            VoiceDraftActions(draft: _voice)
+          else if (_voice.isActive ||
+              (_text.text.trim().isEmpty && mode is! Editing)) ...[
+            if (!_voice.isActive &&
+                !compact &&
+                ref.watch(videoMessagesSupportedProvider))
+              IconButton(
+                key: const Key('composer.video'),
+                tooltip: 'Record a video message',
+                icon: const Icon(Icons.videocam_outlined),
+                onPressed: () => unawaited(_recordVideo()),
+              ),
+            MicButton(key: const ValueKey('composer.micButton'), draft: _voice),
+          ] else
+            IconButton(
+              key: const Key('composer.send'),
+              tooltip: mode is Editing ? 'Save' : 'Send',
+              // Yellow under ink, in both themes.
+              style: IconButton.styleFrom(
+                backgroundColor: OxiBrand.yellow,
+                foregroundColor: OxiBrand.ink,
+                hoverColor: OxiBrand.ink.withValues(alpha: 0.08),
+                shape: OxiShapes.small,
+                fixedSize: const Size(44, 40),
+              ),
+              icon: Icon(
+                mode is Editing ? Icons.check_rounded : Icons.send_rounded,
+              ),
+              onPressed: () => unawaited(_send()),
+            ),
+        ],
       ),
     );
   }

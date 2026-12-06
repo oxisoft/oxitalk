@@ -360,6 +360,10 @@ abstract final class OxiButtons {
 /// From this width on, the chat list and the chat sit side by side.
 const wideLayoutBreakpoint = 840.0;
 
+/// Below this width a chat is laid out for a phone: the header keeps the calls and puts the
+/// rest in a menu, and the message box gets the width.
+const compactChatWidth = 600.0;
+
 /// The bundled text font, on every platform.
 const textFont = 'Open Sans';
 

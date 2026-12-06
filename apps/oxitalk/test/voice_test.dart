@@ -288,6 +288,56 @@ void main() {
     });
   });
 
+  group('on a phone', () {
+    const phone = Size(393, 851);
+
+    testWidgets('the header keeps the calls and puts the rest in a menu', (
+      tester,
+    ) async {
+      await _open(tester, size: phone);
+      expect(_key('chat.voiceCall'), findsOneWidget);
+      expect(_key('chat.videoCall'), findsOneWidget);
+      expect(_key('chat.search'), findsNothing);
+      expect(_key('chat.threads'), findsNothing);
+      // The name has room: from its picture to the first button.
+      final room =
+          tester.getRect(_key('chat.voiceCall')).left -
+          tester.getRect(_key('chat.title')).left;
+      expect(room, greaterThan(170));
+
+      await tester.tap(_key('chat.more'));
+      await tester.pumpAndSettle();
+      expect(_key('chat.threads'), findsOneWidget);
+      expect(_key('chat.info'), findsOneWidget);
+      await tester.tap(_key('chat.search'));
+      await tester.pumpAndSettle();
+      expect(_key('search.bar'), findsOneWidget);
+    });
+
+    testWidgets('the message box gets the width: emoji and attach inside it, '
+        'the video message in the attach sheet', (tester) async {
+      await _open(tester, size: phone, video: true);
+      final box = _key('composer.text');
+      expect(
+        find.descendant(of: box, matching: _key('composer.emoji')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: box, matching: _key('composer.attach')),
+        findsOneWidget,
+      );
+      expect(_key('composer.video'), findsNothing);
+      expect(_key('composer.mic'), findsOneWidget);
+      expect(tester.getSize(box).width, greaterThan(300));
+
+      await tester.tap(_key('composer.attach'));
+      await tester.pumpAndSettle();
+      await tester.tap(_key('attach.videoMessage'));
+      await tester.pumpAndSettle();
+      expect(_key('fake.camera'), findsOneWidget);
+    });
+  });
+
   group('audio messages', () {
     testWidgets('play inline with their waveform and time, one at a time', (
       tester,
