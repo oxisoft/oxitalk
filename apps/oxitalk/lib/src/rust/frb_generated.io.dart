@@ -7,6 +7,7 @@ import 'api.dart';
 import 'api/calls.dart';
 import 'api/devices.dart';
 import 'api/directory.dart';
+import 'api/document.dart';
 import 'api/drafts.dart';
 import 'api/error.dart';
 import 'api/jitsi.dart';
@@ -423,6 +424,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   DeviceInfo dco_decode_device_info(dynamic raw);
+
+  @protected
+  DocumentFormat dco_decode_document_format(dynamic raw);
+
+  @protected
+  DocumentPreview dco_decode_document_preview(dynamic raw);
 
   @protected
   Draft dco_decode_draft(dynamic raw);
@@ -1295,6 +1302,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   DeviceInfo sse_decode_device_info(SseDeserializer deserializer);
+
+  @protected
+  DocumentFormat sse_decode_document_format(SseDeserializer deserializer);
+
+  @protected
+  DocumentPreview sse_decode_document_preview(SseDeserializer deserializer);
 
   @protected
   Draft sse_decode_draft(SseDeserializer deserializer);
@@ -2360,6 +2373,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_device_info(DeviceInfo self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_document_format(
+    DocumentFormat self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_document_preview(
+    DocumentPreview self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_draft(Draft self, SseSerializer serializer);

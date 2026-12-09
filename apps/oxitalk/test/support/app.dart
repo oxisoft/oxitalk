@@ -22,6 +22,7 @@ import 'package:oxitalk/src/features/chat/video/video_message.dart';
 import 'package:oxitalk/src/features/chat/video/video_viewer.dart';
 import 'package:oxitalk/src/features/chat/voice/audio_io.dart';
 import 'package:oxitalk/src/features/share/share_inbox.dart';
+import 'package:oxitalk/src/features/chat/document_viewer.dart';
 import 'package:oxitalk/src/matrix/fakes/fakes.dart';
 
 import 'call_fakes.dart';
@@ -55,6 +56,7 @@ Future<void> pumpApp(
   FakeShareSource? share,
   FakeLinkSource? links,
   FakeLinkSettings? linkSettings,
+  DocumentReader? documents,
 }) async {
   tester.view
     ..physicalSize = size
@@ -99,6 +101,8 @@ Future<void> pumpApp(
         linkSettingsProvider.overrideWithValue(
           linkSettings ?? FakeLinkSettings(),
         ),
+        if (documents != null)
+          documentReaderProvider.overrideWithValue(documents),
         // No ticking clock: it would keep pumpAndSettle busy.
         callTickerProvider.overrideWith((ref) => const Stream.empty()),
       ],

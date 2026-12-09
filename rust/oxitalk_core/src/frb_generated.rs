@@ -45,7 +45,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -613933205;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -2138386424;
 
 // Section: executor
 
@@ -10632,6 +10632,41 @@ fn wire__crate__api__voice__playable_wav_impl(
         },
     )
 }
+fn wire__crate__api__document__preview_document_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "preview_document",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_data = <Vec<u8>>::sse_decode(&mut deserializer);
+            let api_format = <crate::api::document::DocumentFormat>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, ()>((move || {
+                    let output_ok =
+                        Ok::<_, ()>(crate::api::document::preview_document(api_data, api_format))?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 fn wire__crate__api__session__restore_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -11555,6 +11590,53 @@ impl SseDecode for crate::api::devices::DeviceInfo {
             is_this_device: var_isThisDevice,
             verified: var_verified,
         };
+    }
+}
+
+impl SseDecode for crate::api::document::DocumentFormat {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::document::DocumentFormat::Text,
+            1 => crate::api::document::DocumentFormat::Markdown,
+            2 => crate::api::document::DocumentFormat::Html,
+            _ => unreachable!("Invalid variant for DocumentFormat: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for crate::api::document::DocumentPreview {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut tag_ = <i32>::sse_decode(deserializer);
+        match tag_ {
+            0 => {
+                let mut var_text = <String>::sse_decode(deserializer);
+                let mut var_truncated = <bool>::sse_decode(deserializer);
+                return crate::api::document::DocumentPreview::Text {
+                    text: var_text,
+                    truncated: var_truncated,
+                };
+            }
+            1 => {
+                let mut var_blocks =
+                    <Vec<crate::api::rich_text::RichBlock>>::sse_decode(deserializer);
+                let mut var_source = <String>::sse_decode(deserializer);
+                let mut var_truncated = <bool>::sse_decode(deserializer);
+                return crate::api::document::DocumentPreview::Rich {
+                    blocks: var_blocks,
+                    source: var_source,
+                    truncated: var_truncated,
+                };
+            }
+            2 => {
+                return crate::api::document::DocumentPreview::Binary;
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
     }
 }
 
@@ -15120,11 +15202,12 @@ fn pde_ffi_dispatcher_primary_impl(
         176 => wire__crate__api__init_app_impl(port, ptr, rust_vec_len, data_len),
         178 => wire__crate__api__session__login_impl(port, ptr, rust_vec_len, data_len),
         179 => wire__crate__api__voice__playable_wav_impl(port, ptr, rust_vec_len, data_len),
-        180 => wire__crate__api__session__restore_impl(port, ptr, rust_vec_len, data_len),
-        181 => {
+        180 => wire__crate__api__document__preview_document_impl(port, ptr, rust_vec_len, data_len),
+        181 => wire__crate__api__session__restore_impl(port, ptr, rust_vec_len, data_len),
+        182 => {
             wire__crate__api__rich_text__rich_span_default_impl(port, ptr, rust_vec_len, data_len)
         }
-        184 => wire__crate__api__sections__section_settings_default_impl(
+        185 => wire__crate__api__sections__section_settings_default_impl(
             port,
             ptr,
             rust_vec_len,
@@ -15154,10 +15237,10 @@ fn pde_ffi_dispatcher_sync_impl(
         138 => wire__crate__api__session__Session_user_id_impl(ptr, rust_vec_len, data_len),
         173 => wire__crate__api__core_version_impl(ptr, rust_vec_len, data_len),
         177 => wire__crate__api__logging__init_logging_impl(ptr, rust_vec_len, data_len),
-        182 => wire__crate__api__calls__room_call_is_active_impl(ptr, rust_vec_len, data_len),
-        183 => wire__crate__api__jitsi__room_jitsi_current_impl(ptr, rust_vec_len, data_len),
-        185 => wire__crate__api__logging__set_logging_impl(ptr, rust_vec_len, data_len),
-        186 => wire__crate__api__logging__write_log_impl(ptr, rust_vec_len, data_len),
+        183 => wire__crate__api__calls__room_call_is_active_impl(ptr, rust_vec_len, data_len),
+        184 => wire__crate__api__jitsi__room_jitsi_current_impl(ptr, rust_vec_len, data_len),
+        186 => wire__crate__api__logging__set_logging_impl(ptr, rust_vec_len, data_len),
+        187 => wire__crate__api__logging__write_log_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -15510,6 +15593,67 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::devices::DeviceInfo>
     for crate::api::devices::DeviceInfo
 {
     fn into_into_dart(self) -> crate::api::devices::DeviceInfo {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::document::DocumentFormat {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::Text => 0.into_dart(),
+            Self::Markdown => 1.into_dart(),
+            Self::Html => 2.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::document::DocumentFormat
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::document::DocumentFormat>
+    for crate::api::document::DocumentFormat
+{
+    fn into_into_dart(self) -> crate::api::document::DocumentFormat {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::document::DocumentPreview {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            crate::api::document::DocumentPreview::Text { text, truncated } => [
+                0.into_dart(),
+                text.into_into_dart().into_dart(),
+                truncated.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
+            crate::api::document::DocumentPreview::Rich {
+                blocks,
+                source,
+                truncated,
+            } => [
+                1.into_dart(),
+                blocks.into_into_dart().into_dart(),
+                source.into_into_dart().into_dart(),
+                truncated.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
+            crate::api::document::DocumentPreview::Binary => [2.into_dart()].into_dart(),
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::document::DocumentPreview
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::document::DocumentPreview>
+    for crate::api::document::DocumentPreview
+{
+    fn into_into_dart(self) -> crate::api::document::DocumentPreview {
         self
     }
 }
@@ -18551,6 +18695,52 @@ impl SseEncode for crate::api::devices::DeviceInfo {
         <Option<String>>::sse_encode(self.last_seen_ip, serializer);
         <bool>::sse_encode(self.is_this_device, serializer);
         <bool>::sse_encode(self.verified, serializer);
+    }
+}
+
+impl SseEncode for crate::api::document::DocumentFormat {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::document::DocumentFormat::Text => 0,
+                crate::api::document::DocumentFormat::Markdown => 1,
+                crate::api::document::DocumentFormat::Html => 2,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
+impl SseEncode for crate::api::document::DocumentPreview {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        match self {
+            crate::api::document::DocumentPreview::Text { text, truncated } => {
+                <i32>::sse_encode(0, serializer);
+                <String>::sse_encode(text, serializer);
+                <bool>::sse_encode(truncated, serializer);
+            }
+            crate::api::document::DocumentPreview::Rich {
+                blocks,
+                source,
+                truncated,
+            } => {
+                <i32>::sse_encode(1, serializer);
+                <Vec<crate::api::rich_text::RichBlock>>::sse_encode(blocks, serializer);
+                <String>::sse_encode(source, serializer);
+                <bool>::sse_encode(truncated, serializer);
+            }
+            crate::api::document::DocumentPreview::Binary => {
+                <i32>::sse_encode(2, serializer);
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
     }
 }
 

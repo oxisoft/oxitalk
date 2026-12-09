@@ -2738,6 +2738,7 @@ dependencies = [
  "mime",
  "ogg",
  "opus-rs",
+ "pulldown-cmark",
  "ring",
  "ruma",
  "rustls",

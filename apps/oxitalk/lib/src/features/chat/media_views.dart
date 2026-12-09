@@ -15,6 +15,7 @@ import '../../ui/box_sized_image.dart';
 import '../../ui/format.dart';
 import '../../ui/rich_text_view.dart';
 import '../../ui/touch.dart';
+import 'document_viewer.dart';
 import 'video/video_viewer.dart';
 import 'voice/audio_player_view.dart';
 
@@ -113,7 +114,8 @@ Future<Uint8List> asPng(Uint8List bytes) async {
 }
 
 /// What a click on a message's file does: images open in the viewer, videos play in the
-/// app where it has a player, the rest opens in the system's app.
+/// app where it has a player, text, Markdown and HTML files show in the app
+/// ([DocumentViewer]), the rest opens in the system's app.
 void showMedia(
   BuildContext context,
   WidgetRef ref,
@@ -138,6 +140,20 @@ void showMedia(
           account: account,
           media: media,
           player: player,
+          onSave: () => unawaited(saveMediaAs(dialog, ref, account, media)),
+          onOpenElsewhere: () =>
+              unawaited(openMedia(dialog, ref, account, media)),
+        ),
+      ),
+    );
+  } else if (documentFormatOf(media) case final format?) {
+    unawaited(
+      showDialog<void>(
+        context: context,
+        builder: (dialog) => DocumentViewer(
+          account: account,
+          media: media,
+          format: format,
           onSave: () => unawaited(saveMediaAs(dialog, ref, account, media)),
           onOpenElsewhere: () =>
               unawaited(openMedia(dialog, ref, account, media)),
@@ -409,7 +425,7 @@ class FileRow extends ConsumerWidget {
     return InkWell(
       key: Key('media.${media.source.hashCode}'),
       borderRadius: BorderRadius.circular(8),
-      onTap: () => unawaited(openMedia(context, ref, account, media)),
+      onTap: () => showMedia(context, ref, account, media),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),
         child: Row(

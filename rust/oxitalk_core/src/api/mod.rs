@@ -5,6 +5,7 @@ use flutter_rust_bridge::frb;
 pub mod calls;
 pub mod devices;
 pub mod directory;
+pub mod document;
 pub mod drafts;
 pub mod error;
 pub mod jitsi;
