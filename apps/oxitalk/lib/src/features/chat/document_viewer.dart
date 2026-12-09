@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/matrix_link.dart';
 import '../../app/matrix_links.dart';
 import '../../app/providers.dart';
+import '../../app/theme.dart';
 import '../../matrix/api/matrix.dart';
 import '../../matrix/rust/mapping.dart';
 import '../../rust/api/document.dart' as rust;
@@ -229,17 +230,44 @@ class _DocumentViewerState extends ConsumerState<DocumentViewer> {
                     );
                   },
                 ),
-              IconButton(
-                tooltip: 'Save as…',
-                icon: const Icon(Icons.download_rounded),
-                onPressed: widget.onSave,
-              ),
-              IconButton(
-                key: const Key('document.openElsewhere'),
-                tooltip: 'Open in another app',
-                icon: const Icon(Icons.open_in_new_rounded),
-                onPressed: widget.onOpenElsewhere,
-              ),
+              // A phone: Save and Open go in a menu, so the file's name has room.
+              if (MediaQuery.sizeOf(context).width < compactChatWidth)
+                PopupMenuButton<VoidCallback>(
+                  key: const Key('document.more'),
+                  tooltip: 'More',
+                  icon: const Icon(Icons.more_vert_rounded),
+                  onSelected: (action) => action(),
+                  itemBuilder: (_) => [
+                    PopupMenuItem(
+                      value: widget.onSave,
+                      child: const ListTile(
+                        leading: Icon(Icons.download_rounded),
+                        title: Text('Save as…'),
+                      ),
+                    ),
+                    PopupMenuItem(
+                      key: const Key('document.openElsewhere'),
+                      value: widget.onOpenElsewhere,
+                      child: const ListTile(
+                        leading: Icon(Icons.open_in_new_rounded),
+                        title: Text('Open in another app'),
+                      ),
+                    ),
+                  ],
+                )
+              else ...[
+                IconButton(
+                  tooltip: 'Save as…',
+                  icon: const Icon(Icons.download_rounded),
+                  onPressed: widget.onSave,
+                ),
+                IconButton(
+                  key: const Key('document.openElsewhere'),
+                  tooltip: 'Open in another app',
+                  icon: const Icon(Icons.open_in_new_rounded),
+                  onPressed: widget.onOpenElsewhere,
+                ),
+              ],
             ],
           ),
           body: switch (snapshot) {

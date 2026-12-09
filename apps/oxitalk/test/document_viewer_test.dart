@@ -58,6 +58,7 @@ class _FakeReader implements DocumentReader {
 Future<(FakeFileActions, _FakeReader)> _open(
   WidgetTester tester, {
   String log = 'line one\nline two',
+  Size size = const Size(1200, 800),
 }) async {
   MediaEntry entry(String id, MediaInfo media, int minute) => MediaEntry(
     id: id,
@@ -90,7 +91,7 @@ Future<(FakeFileActions, _FakeReader)> _open(
   await pumpApp(
     tester,
     FakeMatrixClientFactory(saved: [session]),
-    size: const Size(1200, 800),
+    size: size,
     files: files,
     documents: reader,
   );
@@ -203,5 +204,17 @@ void main() {
       find.text('This file isn’t text; open it in another app.'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('on a phone, Save and Open are in a menu', (tester) async {
+    final (files, _) = await _open(tester, size: const Size(393, 851));
+    await tester.tap(find.text('server.log'));
+    await tester.pumpAndSettle();
+    expect(_key('document.openElsewhere'), findsNothing);
+    await tester.tap(_key('document.more'));
+    await tester.pumpAndSettle();
+    await tester.tap(_key('document.openElsewhere'));
+    await tester.pumpAndSettle();
+    expect(files.launched.single.path, endsWith('server.log'));
   });
 }
