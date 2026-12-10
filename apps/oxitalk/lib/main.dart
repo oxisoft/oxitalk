@@ -11,6 +11,7 @@ import 'package:path_provider/path_provider.dart';
 import 'src/app/account_pictures.dart';
 import 'src/app/app.dart';
 import 'src/app/collapsed_sections.dart';
+import 'src/app/saved_files.dart';
 import 'src/app/diagnostics.dart';
 import 'src/app/image_memory.dart';
 import 'src/app/link_inbox.dart';
@@ -65,6 +66,7 @@ Future<void> main(List<String> args) async {
         shareSourceProvider.overrideWithValue(PlatformShareSource(args: args)),
         linkSourceProvider.overrideWithValue(PlatformLinkSource(args: args)),
         accountPicturesProvider.overrideWithValue(FileAccountPictures(dataDir)),
+        savedFilesStoreProvider.overrideWithValue(FileSavedFiles(dataDir)),
         collapsedSectionsStoreProvider.overrideWithValue(
           FileCollapsedSections(dataDir),
         ),

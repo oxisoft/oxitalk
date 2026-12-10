@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:oxitalk/src/app/account_pictures.dart';
 import 'package:oxitalk/src/app/app.dart';
 import 'package:oxitalk/src/app/collapsed_sections.dart';
+import 'package:oxitalk/src/app/saved_files.dart';
 import 'package:oxitalk/src/app/diagnostics.dart';
 import 'package:oxitalk/src/app/file_actions.dart';
 import 'package:oxitalk/src/app/link_inbox.dart';
@@ -42,6 +43,7 @@ Future<void> pumpApp(
   MemoryAccountPictures? pictures,
   PickImage? pickImage,
   MemoryCollapsedSections? collapsed,
+  MemorySavedFiles? saved,
   WindowControls? window,
   MemoryMediaPrefs? mediaPrefs,
   FakeFileActions? files,
@@ -81,6 +83,7 @@ Future<void> pumpApp(
         notificationPresenterProvider.overrideWithValue(
           notifications ?? FakeNotificationPresenter(),
         ),
+        savedFilesStoreProvider.overrideWithValue(saved ?? MemorySavedFiles()),
         collapsedSectionsStoreProvider.overrideWithValue(
           collapsed ?? MemoryCollapsedSections(),
         ),

@@ -17,10 +17,12 @@ import '../../ui/rich_text_view.dart';
 import '../../ui/svg_view.dart';
 import '../../ui/touch.dart';
 import 'document_viewer.dart';
+import 'saved_file_actions.dart';
 import 'video/video_viewer.dart';
 import 'voice/audio_player_view.dart';
 
-/// Opens a message's file in the system's app for it, downloading it into the cache first.
+/// Opens a message's file in the system's app for it: the copy saved on this device if
+/// there is one, else downloaded into the cache first.
 Future<void> openMedia(
   BuildContext context,
   WidgetRef ref,
@@ -31,6 +33,15 @@ Future<void> openMedia(
   final session = ref.read(accountsProvider).value?.byId(account);
   final files = ref.read(fileActionsProvider);
   if (session == null) return;
+  if (await ref.read(savedFileProvider(account, media.source).future)
+      case final saved?) {
+    if (!await files.openSavedFile(saved, media.mimeType)) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('No app can open ${saved.name}')),
+      );
+    }
+    return;
+  }
   try {
     final path = await files.tempPathFor(media.filename);
     await session.saveMedia(media.source, path);
@@ -46,7 +57,9 @@ Future<void> openMedia(
   }
 }
 
-/// Asks where to save a message's file, and saves it there.
+/// Saves a message's file on this device (where the user picks on desktop; Downloads on
+/// Android; the Files app on iOS) and remembers where, so it can be shown in the file
+/// manager and opened from there.
 Future<void> saveMediaAs(
   BuildContext context,
   WidgetRef ref,
@@ -55,15 +68,36 @@ Future<void> saveMediaAs(
 ) async {
   final messenger = ScaffoldMessenger.of(context);
   final session = ref.read(accountsProvider).value?.byId(account);
+  final files = ref.read(fileActionsProvider);
   if (session == null) return;
-  final path = await ref.read(fileActionsProvider).askSavePath(media.filename);
-  if (path == null) return;
   try {
-    await session.saveMedia(media.source, path);
-    messenger.showSnackBar(SnackBar(content: Text('Saved to $path')));
+    final saved = await files.keepFile(
+      media.filename,
+      media.mimeType,
+      (path) => session.saveMedia(media.source, path),
+    );
+    if (saved == null) return;
+    await ref
+        .read(savedFilesStoreProvider)
+        .remember(account, media.source, saved);
+    ref.invalidate(savedFileProvider(account, media.source));
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text('Saved to ${saved.place}'),
+        action: SnackBarAction(
+          label: files.showInFolderLabel,
+          onPressed: () => unawaited(files.showInFolder(saved)),
+        ),
+      ),
+    );
   } on MatrixFailure catch (failure) {
     messenger.showSnackBar(
       SnackBar(content: Text('Can’t save the file: ${failure.kind.name}')),
+    );
+  } on Exception {
+    // The disk is full, the folder is read-only, Android refused the copy…
+    messenger.showSnackBar(
+      SnackBar(content: Text('Can’t save ${media.filename}')),
     );
   }
 }
@@ -432,6 +466,8 @@ class FileRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final files = ref.watch(fileActionsProvider);
+    final saved = ref.watch(savedFileProvider(account, media.source)).value;
     final details = [
       if (media.duration case final duration?) mediaDuration(duration),
       if (media.size case final size?) fileSize(size),
@@ -467,12 +503,30 @@ class FileRow extends ConsumerWidget {
                 ],
               ),
             ),
-            IconButton(
-              tooltip: 'Save as…',
-              icon: const Icon(Icons.download_rounded),
-              onPressed: () =>
-                  unawaited(saveMediaAs(context, ref, account, media)),
-            ),
+            // Saved on this device: show it in the file manager or open the copy.
+            if (saved != null) ...[
+              IconButton(
+                key: const Key('file.showInFolder'),
+                tooltip: files.showInFolderLabel,
+                icon: const Icon(Icons.folder_open_rounded),
+                onPressed: () =>
+                    unawaited(showSavedInFolder(context, ref, saved)),
+              ),
+              IconButton(
+                key: const Key('file.open'),
+                tooltip: 'Open',
+                icon: const Icon(Icons.open_in_new_rounded),
+                onPressed: () =>
+                    unawaited(openMedia(context, ref, account, media)),
+              ),
+            ] else
+              IconButton(
+                key: const Key('file.save'),
+                tooltip: 'Save as…',
+                icon: const Icon(Icons.download_rounded),
+                onPressed: () =>
+                    unawaited(saveMediaAs(context, ref, account, media)),
+              ),
           ],
         ),
       ),
@@ -513,6 +567,7 @@ class ImageViewer extends ConsumerWidget {
               onPressed: () =>
                   unawaited(saveMediaAs(context, ref, account, media)),
             ),
+            ShowInFolderButton(account: account, media: media),
             IconButton(
               tooltip: 'Open in default app',
               icon: const Icon(Icons.open_in_new_rounded),

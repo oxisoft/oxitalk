@@ -10,6 +10,8 @@ import 'package:pasteboard/pasteboard.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'saved_files.dart';
+
 /// A file the user is about to send.
 final class PendingFile {
   const PendingFile(this.name, this.mimeType, this.bytes);
@@ -88,6 +90,27 @@ abstract interface class FileActions {
 
   /// Opens a file or a link in the system's app for it. Returns `false` if none could.
   Future<bool> launch(Uri uri);
+
+  /// Keeps a chat file on this device: where the user picks on desktop, in
+  /// Downloads/OxiTalk on Android, in the app's folder in the Files app on iOS. [write]
+  /// puts the file at the path it is given. `null` if the user cancels.
+  Future<SavedFile?> keepFile(
+    String filename,
+    String? mimeType,
+    Future<void> Function(String path) write,
+  );
+
+  /// Whether a kept copy is still there.
+  Future<bool> savedFileExists(SavedFile file);
+
+  /// Shows a kept copy in the system's file manager; `false` if it couldn't.
+  Future<bool> showInFolder(SavedFile file);
+
+  /// Opens a kept copy in the system's app for it; `false` if none could.
+  Future<bool> openSavedFile(SavedFile file, String? mimeType);
+
+  /// What [showInFolder] is called here: "Show in Finder", "Show in Explorer"…
+  String get showInFolderLabel;
 }
 
 final class SystemFileActions implements FileActions {
@@ -199,7 +222,240 @@ final class SystemFileActions implements FileActions {
   @override
   Future<bool> launch(Uri uri) =>
       launchUrl(uri, mode: LaunchMode.externalApplication);
+
+  /// Android's Downloads and macOS's bookmarks: MainActivity.kt, MainFlutterWindow.swift.
+  static const _files = MethodChannel('io.oxisoft.oxitalk/files');
+
+  @override
+  Future<SavedFile?> keepFile(
+    String filename,
+    String? mimeType,
+    Future<void> Function(String path) write,
+  ) async {
+    final name = safeFilename(filename);
+    if (Platform.isAndroid) {
+      // Written privately first, then copied into Downloads/OxiTalk through the
+      // MediaStore, which needs no storage permission for the app's own files.
+      final temp = await tempPathFor(name);
+      try {
+        await write(temp);
+        final saved = await _files.invokeMapMethod<String, Object?>(
+          'saveToDownloads',
+          {'path': temp, 'name': name},
+        );
+        if (saved == null) return null;
+        return SavedFile(
+          location: saved['uri']! as String,
+          name: saved['name']! as String,
+          place: 'Downloads/OxiTalk',
+        );
+      } finally {
+        await _deleteQuietly(File(temp).parent);
+      }
+    }
+    if (Platform.isIOS) {
+      // The app's Documents folder, which the Files app shows under On My iPhone ›
+      // OxiTalk (UIFileSharingEnabled). The app's own data is in Application Support.
+      final dir = await getApplicationDocumentsDirectory();
+      final path = await _freePath(dir.path, name);
+      await write(path);
+      return SavedFile(
+        location: path,
+        name: _basename(path),
+        place: 'Files › OxiTalk',
+      );
+    }
+    final path = await askSavePath(filename);
+    if (path == null) return null;
+    await write(path);
+    String? bookmark;
+    if (Platform.isMacOS) {
+      try {
+        bookmark = await _files.invokeMethod<String>('bookmark', {
+          'path': path,
+        });
+      } on PlatformException {
+        // Without one the buttons work until the app quits.
+      }
+    }
+    return SavedFile(
+      location: path,
+      name: _basename(path),
+      place: path,
+      bookmark: bookmark,
+    );
+  }
+
+  @override
+  Future<bool> savedFileExists(SavedFile file) async {
+    try {
+      if (Platform.isAndroid) {
+        return await _files.invokeMethod<bool>('exists', {
+              'uri': file.location,
+            }) ??
+            false;
+      }
+      if (Platform.isMacOS && file.bookmark != null) {
+        return await _files.invokeMethod<bool>('exists', {
+              'bookmark': file.bookmark,
+            }) ??
+            false;
+      }
+      return await File(file.location).exists();
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  @override
+  Future<bool> showInFolder(SavedFile file) async {
+    try {
+      if (Platform.isAndroid) {
+        return await _files.invokeMethod<bool>('showDownloads') ?? false;
+      }
+      if (Platform.isMacOS) {
+        return await _files.invokeMethod<bool>('reveal', {
+              'path': file.location,
+              'bookmark': file.bookmark,
+            }) ??
+            false;
+      }
+      if (Platform.isIOS) return await _openInFilesApp(file.location);
+      if (Platform.isWindows) {
+        // Explorer answers 1 even when it opened the window.
+        await Process.run('explorer.exe', ['/select,', file.location]);
+        return true;
+      }
+      return await _showOnLinux(file.location);
+    } on Object {
+      return false;
+    }
+  }
+
+  /// The file manager's FileManager1 D-Bus call selects the file (Nautilus, Dolphin,
+  /// Nemo, Thunar…); without one the folder opens.
+  static Future<bool> _showOnLinux(String path) async {
+    try {
+      final shown = await Process.run('dbus-send', [
+        '--session',
+        '--print-reply',
+        '--dest=org.freedesktop.FileManager1',
+        '--type=method_call',
+        '/org/freedesktop/FileManager1',
+        'org.freedesktop.FileManager1.ShowItems',
+        'array:string:${Uri.file(path)}',
+        'string:',
+      ]);
+      if (shown.exitCode == 0) return true;
+    } on ProcessException {
+      // No dbus-send: open the folder instead.
+    }
+    return launchUrl(
+      Uri.directory(File(path).parent.path),
+      mode: LaunchMode.externalApplication,
+    );
+  }
+
+  /// The Files app at [path], which must be in the app's Documents folder.
+  static Future<bool> _openInFilesApp(String path) => launchUrl(
+    Uri.parse('shareddocuments://${Uri.file(path).path}'),
+    mode: LaunchMode.externalApplication,
+  );
+
+  @override
+  Future<bool> openSavedFile(SavedFile file, String? mimeType) async {
+    try {
+      if (Platform.isAndroid) {
+        return await _files.invokeMethod<bool>('open', {
+              'uri': file.location,
+              'mime': mimeType ?? _mimeOf(file.name),
+            }) ??
+            false;
+      }
+      if (Platform.isMacOS) {
+        return await _files.invokeMethod<bool>('open', {
+              'path': file.location,
+              'bookmark': file.bookmark,
+            }) ??
+            false;
+      }
+      // iOS has no "open in the default app": the Files app shows the file and offers
+      // the apps that can open it.
+      if (Platform.isIOS) return await _openInFilesApp(file.location);
+      return await launch(Uri.file(file.location));
+    } on Object {
+      return false;
+    }
+  }
+
+  @override
+  String get showInFolderLabel =>
+      showInFolderLabelFor(Platform.operatingSystem);
 }
+
+/// What "show in folder" is called on [os] (`Platform.operatingSystem`).
+String showInFolderLabelFor(String os) => switch (os) {
+  'macos' => 'Show in Finder',
+  'windows' => 'Show in Explorer',
+  'ios' => 'Show in Files',
+  'android' => 'Show in Downloads',
+  _ => 'Show in folder',
+};
+
+/// A path in [dir] for [name] that no file has yet: `name`, `name (1)`, `name (2)`…
+Future<String> _freePath(String dir, String name) async {
+  final dot = name.lastIndexOf('.');
+  final (stem, ext) = dot > 0
+      ? (name.substring(0, dot), name.substring(dot))
+      : (name, '');
+  var path = '$dir/$name';
+  for (var n = 1; await File(path).exists(); n++) {
+    path = '$dir/$stem ($n)$ext';
+  }
+  return path;
+}
+
+String _basename(String path) =>
+    path.split(RegExp(r'[/\\]')).lastWhere((part) => part.isNotEmpty);
+
+Future<void> _deleteQuietly(Directory dir) async {
+  try {
+    await dir.delete(recursive: true);
+  } on FileSystemException {
+    // The cache is cleaned up anyway.
+  }
+}
+
+/// A type for a file the server gave none for, so Android can pick an app.
+String _mimeOf(String name) => switch (name.toLowerCase().split('.').last) {
+  'pdf' => 'application/pdf',
+  'png' => 'image/png',
+  'jpg' || 'jpeg' => 'image/jpeg',
+  'gif' => 'image/gif',
+  'webp' => 'image/webp',
+  'svg' => 'image/svg+xml',
+  'mp4' => 'video/mp4',
+  'mov' => 'video/quicktime',
+  'mp3' => 'audio/mpeg',
+  'ogg' || 'oga' => 'audio/ogg',
+  'm4a' => 'audio/mp4',
+  'txt' || 'log' => 'text/plain',
+  'md' => 'text/markdown',
+  'html' || 'htm' => 'text/html',
+  'csv' => 'text/csv',
+  'json' => 'application/json',
+  'zip' => 'application/zip',
+  'doc' => 'application/msword',
+  'docx' =>
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'xls' => 'application/vnd.ms-excel',
+  'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'ppt' => 'application/vnd.ms-powerpoint',
+  'pptx' =>
+    'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'apk' => 'application/vnd.android.package-archive',
+  _ => 'application/octet-stream',
+};
 
 /// [name] without path separators or other characters a file system may refuse.
 String safeFilename(String name) {
@@ -289,4 +545,42 @@ final class FakeFileActions implements FileActions {
     launched.add(uri);
     return true;
   }
+
+  /// Kept copies that are gone, by location.
+  final gone = <String>{};
+
+  /// What [showInFolder] and [openSavedFile] were asked for.
+  final shownInFolder = <SavedFile>[];
+  final openedSaved = <SavedFile>[];
+
+  @override
+  Future<SavedFile?> keepFile(
+    String filename,
+    String? mimeType,
+    Future<void> Function(String path) write,
+  ) async {
+    final path = savePath;
+    if (path == null) return null;
+    await write(path);
+    return SavedFile(location: path, name: path.split('/').last, place: path);
+  }
+
+  @override
+  Future<bool> savedFileExists(SavedFile file) async =>
+      !gone.contains(file.location);
+
+  @override
+  Future<bool> showInFolder(SavedFile file) async {
+    shownInFolder.add(file);
+    return true;
+  }
+
+  @override
+  Future<bool> openSavedFile(SavedFile file, String? mimeType) async {
+    openedSaved.add(file);
+    return true;
+  }
+
+  @override
+  String get showInFolderLabel => 'Show in folder';
 }

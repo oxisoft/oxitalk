@@ -153,7 +153,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(files.launched, [Uri.file('/tmp/open/office.png')]);
+    // Saved a moment ago: it opens from that copy, not downloaded again.
+    expect(files.openedSaved.single.location, '/saved/file');
+    expect(files.launched, isEmpty);
   });
 
   testWidgets('a chat’s pictures are let go a little while after leaving it', (
@@ -216,7 +218,9 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(files.launched, [Uri.file('/tmp/open/demo.mp4')]);
+      // Saved a moment ago: it opens from that copy.
+      expect(files.openedSaved.single.location, '/saved/file');
+      expect(files.launched, isEmpty);
 
       await tester.tap(
         find.descendant(of: viewer, matching: find.byType(CloseButton)),

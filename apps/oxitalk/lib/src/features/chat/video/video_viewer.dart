@@ -11,6 +11,7 @@ import '../../../app/providers.dart';
 import '../../../app/theme.dart';
 import '../../../matrix/api/matrix.dart';
 import '../../../ui/format.dart';
+import '../saved_file_actions.dart';
 
 /// The player a received video plays in, inside the app, given the downloaded file; `null`
 /// where there is none and videos open in the system's app. video_player plays on Android,
@@ -74,6 +75,7 @@ class _VideoViewerState extends ConsumerState<VideoViewer> {
             icon: const Icon(Icons.download_rounded),
             onPressed: widget.onSave,
           ),
+          ShowInFolderButton(account: widget.account, media: widget.media),
           IconButton(
             tooltip: 'Open in default app',
             icon: const Icon(Icons.open_in_new_rounded),

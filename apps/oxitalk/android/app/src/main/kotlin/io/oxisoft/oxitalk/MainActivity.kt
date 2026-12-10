@@ -1,5 +1,8 @@
 package io.oxisoft.oxitalk
 
+import android.app.DownloadManager
+import android.content.ActivityNotFoundException
+import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.verify.domain.DomainVerificationManager
 import android.content.pm.verify.domain.DomainVerificationUserState
@@ -7,9 +10,12 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.DocumentsContract
+import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.provider.Settings
 import android.util.Log
+import android.webkit.MimeTypeMap
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -26,6 +32,11 @@ import java.util.concurrent.Executors
  * on the "io.oxisoft.oxitalk/links" channel (takeLink; linkArrived while it runs), which also
  * tells whether the user let OxiTalk open matrix.to links (opensMatrixTo) and opens that
  * system setting (openLinkSettings).
+ *
+ * Saving a chat file goes on the "io.oxisoft.oxitalk/files" channel: saveToDownloads copies
+ * a file the app wrote into Downloads/OxiTalk through the MediaStore (no storage permission
+ * for the app's own files) and answers its content:// address; exists, open (the system's
+ * app for it) and showDownloads (the Files app at that folder) work on that address.
  */
 class MainActivity : FlutterActivity() {
     private var channel: MethodChannel? = null
@@ -48,6 +59,43 @@ class MainActivity : FlutterActivity() {
                     "takeShared" -> result.success(takePending())
                     else -> result.notImplemented()
                 }
+            }
+        }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, FILES).setMethodCallHandler {
+                call, result ->
+            when (call.method) {
+                "saveToDownloads" -> {
+                    val path = call.argument<String>("path")
+                    val name = call.argument<String>("name")
+                    if (path == null || name == null) {
+                        result.error("args", "path and name are needed", null)
+                    } else {
+                        copier.execute {
+                            val saved = try {
+                                saveToDownloads(File(path), safeName(name))
+                            } catch (e: Exception) {
+                                Log.w("OxiTalk", "Can't save to Downloads: ${e.javaClass.simpleName}")
+                                null
+                            }
+                            main.post {
+                                if (saved == null) {
+                                    result.error("save", "can't save to Downloads", null)
+                                } else {
+                                    result.success(saved)
+                                }
+                            }
+                        }
+                    }
+                }
+                "exists" -> result.success(exists(Uri.parse(call.argument<String>("uri") ?: "")))
+                "open" -> result.success(
+                    open(
+                        Uri.parse(call.argument<String>("uri") ?: ""),
+                        call.argument<String>("mime") ?: "*/*",
+                    ),
+                )
+                "showDownloads" -> result.success(showDownloads())
+                else -> result.notImplemented()
             }
         }
         links = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, LINKS).apply {
@@ -213,6 +261,99 @@ class MainActivity : FlutterActivity() {
         return paths
     }
 
+    /** Copies [file] into Downloads/OxiTalk; its address and the name Android gave it. */
+    private fun saveToDownloads(file: File, name: String): Map<String, String>? {
+        // The type the name's extension stands for, not the sender's: for a type whose own
+        // extension differs (server.log sent as text/plain) the MediaStore adds one
+        // ("server.log.txt"). Opening uses the sender's type.
+        val extension = name.substringAfterLast('.', "").lowercase()
+        val storedMime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
+            ?: "application/octet-stream"
+        val values = ContentValues().apply {
+            put(MediaStore.Downloads.DISPLAY_NAME, name)
+            put(MediaStore.Downloads.MIME_TYPE, storedMime)
+            put(MediaStore.Downloads.RELATIVE_PATH, "$DOWNLOADS_DIR/")
+            put(MediaStore.Downloads.IS_PENDING, 1)
+        }
+        val resolver = contentResolver
+        val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return null
+        try {
+            val output = resolver.openOutputStream(uri) ?: throw IllegalStateException("no stream")
+            output.use { out -> file.inputStream().use { it.copyTo(out) } }
+            resolver.update(
+                uri,
+                ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) },
+                null,
+                null,
+            )
+        } catch (e: Exception) {
+            resolver.delete(uri, null, null)
+            throw e
+        }
+        // Android renames a second "report.pdf" to "report (1).pdf".
+        return mapOf("uri" to uri.toString(), "name" to (displayName(uri) ?: name))
+    }
+
+    /** Whether the saved file at [uri] is still there (the user may have deleted it). */
+    private fun exists(uri: Uri): Boolean {
+        if (uri.scheme != "content") return false
+        return try {
+            contentResolver.query(uri, arrayOf(MediaStore.MediaColumns._ID), null, null, null)
+                ?.use { it.moveToFirst() } ?: false
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    /** Opens the saved file at [uri] in the app the user picks for [mime]. */
+    private fun open(uri: Uri, mime: String): Boolean {
+        if (uri.scheme != "content") return false
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, mime)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        return try {
+            startActivity(intent)
+            true
+        } catch (e: ActivityNotFoundException) {
+            // No app for this type: let the user pick any.
+            try {
+                startActivity(
+                    Intent(Intent.ACTION_VIEW).apply {
+                        setDataAndType(uri, "*/*")
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    },
+                )
+                true
+            } catch (e: ActivityNotFoundException) {
+                false
+            }
+        }
+    }
+
+    /** The Files app at Downloads/OxiTalk, or the system's Downloads list. */
+    private fun showDownloads(): Boolean {
+        val folder = DocumentsContract.buildDocumentUri(
+            "com.android.externalstorage.documents",
+            "primary:$DOWNLOADS_DIR",
+        )
+        val intents = listOf(
+            Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(folder, DocumentsContract.Document.MIME_TYPE_DIR)
+            },
+            Intent(DownloadManager.ACTION_VIEW_DOWNLOADS),
+        )
+        for (intent in intents) {
+            try {
+                startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                return true
+            } catch (e: Exception) {
+                // Try the next.
+            }
+        }
+        return false
+    }
+
     private fun displayName(uri: Uri): String? {
         val name = try {
             contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
@@ -235,6 +376,8 @@ class MainActivity : FlutterActivity() {
     companion object {
         private const val CHANNEL = "io.oxisoft.oxitalk/share"
         private const val LINKS = "io.oxisoft.oxitalk/links"
+        private const val FILES = "io.oxisoft.oxitalk/files"
+        private const val DOWNLOADS_DIR = "Download/OxiTalk"
         private const val MATRIX_TO = "matrix.to"
     }
 }

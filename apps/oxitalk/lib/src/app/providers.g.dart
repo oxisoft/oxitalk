@@ -252,6 +252,140 @@ final class CollapsedSectionsStoreProvider
 String _$collapsedSectionsStoreHash() =>
     r'0dfdf980ba74e5b8a7587e9092e8d69bc6a05120';
 
+/// Set by `main` (and by tests), next to the app's other data.
+
+@ProviderFor(savedFilesStore)
+final savedFilesStoreProvider = SavedFilesStoreProvider._();
+
+/// Set by `main` (and by tests), next to the app's other data.
+
+final class SavedFilesStoreProvider
+    extends $FunctionalProvider<SavedFiles, SavedFiles, SavedFiles>
+    with $Provider<SavedFiles> {
+  /// Set by `main` (and by tests), next to the app's other data.
+  SavedFilesStoreProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'savedFilesStoreProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$savedFilesStoreHash();
+
+  @$internal
+  @override
+  $ProviderElement<SavedFiles> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  SavedFiles create(Ref ref) {
+    return savedFilesStore(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(SavedFiles value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<SavedFiles>(value),
+    );
+  }
+}
+
+String _$savedFilesStoreHash() => r'b3cbc2008db5130f989070f453bab1adc27a3c84';
+
+/// Where [account]'s chat file [source] was saved on this device, if it still is there;
+/// one that is gone is forgotten.
+
+@ProviderFor(savedFile)
+final savedFileProvider = SavedFileFamily._();
+
+/// Where [account]'s chat file [source] was saved on this device, if it still is there;
+/// one that is gone is forgotten.
+
+final class SavedFileProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<SavedFile?>,
+          SavedFile?,
+          FutureOr<SavedFile?>
+        >
+    with $FutureModifier<SavedFile?>, $FutureProvider<SavedFile?> {
+  /// Where [account]'s chat file [source] was saved on this device, if it still is there;
+  /// one that is gone is forgotten.
+  SavedFileProvider._({
+    required SavedFileFamily super.from,
+    required (String, String) super.argument,
+  }) : super(
+         retry: null,
+         name: r'savedFileProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$savedFileHash();
+
+  @override
+  String toString() {
+    return r'savedFileProvider'
+        ''
+        '$argument';
+  }
+
+  @$internal
+  @override
+  $FutureProviderElement<SavedFile?> $createElement($ProviderPointer pointer) =>
+      $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<SavedFile?> create(Ref ref) {
+    final argument = this.argument as (String, String);
+    return savedFile(ref, argument.$1, argument.$2);
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is SavedFileProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$savedFileHash() => r'aa760a01d8bbced6b0a0e752e67ed73c04c5cbca';
+
+/// Where [account]'s chat file [source] was saved on this device, if it still is there;
+/// one that is gone is forgotten.
+
+final class SavedFileFamily extends $Family
+    with $FunctionalFamilyOverride<FutureOr<SavedFile?>, (String, String)> {
+  SavedFileFamily._()
+    : super(
+        retry: null,
+        name: r'savedFileProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// Where [account]'s chat file [source] was saved on this device, if it still is there;
+  /// one that is gone is forgotten.
+
+  SavedFileProvider call(String account, String source) =>
+      SavedFileProvider._(argument: (account, source), from: this);
+
+  @override
+  String toString() => r'savedFileProvider';
+}
+
 /// Tests override this; there is no file dialog in a test.
 
 @ProviderFor(pickImage)

@@ -14,6 +14,7 @@ import '../../matrix/rust/mapping.dart';
 import '../../rust/api/document.dart' as rust;
 import '../../ui/format.dart';
 import '../../ui/rich_text_view.dart';
+import 'saved_file_actions.dart';
 
 /// How a file is shown in the app instead of in another one.
 enum DocumentFormat { text, markdown, html }
@@ -194,94 +195,118 @@ class _DocumentViewerState extends ConsumerState<DocumentViewer> {
   }
 
   @override
-  Widget build(BuildContext context) => Dialog.fullscreen(
-    key: const Key('document.viewer'),
-    child: FutureBuilder<DocumentContent>(
-      future: _content,
-      builder: (context, snapshot) {
-        final content = snapshot.data;
-        final text = switch (content) {
-          TextDocument(:final text) => text,
-          RichDocument(:final source) => source,
-          _ => null,
-        };
-        return Scaffold(
-          appBar: AppBar(
-            leading: const CloseButton(),
-            title: Text(widget.media.filename, overflow: TextOverflow.ellipsis),
-            actions: [
-              if (content is RichDocument)
-                IconButton(
-                  key: const Key('document.source'),
-                  tooltip: _showSource ? 'Show formatted' : 'Show source',
-                  isSelected: _showSource,
-                  icon: const Icon(Icons.code_rounded),
-                  onPressed: () => setState(() => _showSource = !_showSource),
-                ),
-              if (text != null)
-                IconButton(
-                  key: const Key('document.copy'),
-                  tooltip: 'Copy text',
-                  icon: const Icon(Icons.copy_rounded),
-                  onPressed: () {
-                    unawaited(Clipboard.setData(ClipboardData(text: text)));
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Text copied')),
-                    );
-                  },
-                ),
-              // A phone: Save and Open go in a menu, so the file's name has room.
-              if (MediaQuery.sizeOf(context).width < compactChatWidth)
-                PopupMenuButton<VoidCallback>(
-                  key: const Key('document.more'),
-                  tooltip: 'More',
-                  icon: const Icon(Icons.more_vert_rounded),
-                  onSelected: (action) => action(),
-                  itemBuilder: (_) => [
-                    PopupMenuItem(
-                      value: widget.onSave,
-                      child: const ListTile(
-                        leading: Icon(Icons.download_rounded),
-                        title: Text('Save as…'),
+  Widget build(BuildContext context) {
+    final saved = ref
+        .watch(savedFileProvider(widget.account, widget.media.source))
+        .value;
+    return Dialog.fullscreen(
+      key: const Key('document.viewer'),
+      child: FutureBuilder<DocumentContent>(
+        future: _content,
+        builder: (context, snapshot) {
+          final content = snapshot.data;
+          final text = switch (content) {
+            TextDocument(:final text) => text,
+            RichDocument(:final source) => source,
+            _ => null,
+          };
+          return Scaffold(
+            appBar: AppBar(
+              leading: const CloseButton(),
+              title: Text(
+                widget.media.filename,
+                overflow: TextOverflow.ellipsis,
+              ),
+              actions: [
+                if (content is RichDocument)
+                  IconButton(
+                    key: const Key('document.source'),
+                    tooltip: _showSource ? 'Show formatted' : 'Show source',
+                    isSelected: _showSource,
+                    icon: const Icon(Icons.code_rounded),
+                    onPressed: () => setState(() => _showSource = !_showSource),
+                  ),
+                if (text != null)
+                  IconButton(
+                    key: const Key('document.copy'),
+                    tooltip: 'Copy text',
+                    icon: const Icon(Icons.copy_rounded),
+                    onPressed: () {
+                      unawaited(Clipboard.setData(ClipboardData(text: text)));
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Text copied')),
+                      );
+                    },
+                  ),
+                // A phone: Save and Open go in a menu, so the file's name has room.
+                if (MediaQuery.sizeOf(context).width < compactChatWidth)
+                  PopupMenuButton<VoidCallback>(
+                    key: const Key('document.more'),
+                    tooltip: 'More',
+                    icon: const Icon(Icons.more_vert_rounded),
+                    onSelected: (action) => action(),
+                    itemBuilder: (_) => [
+                      if (saved != null)
+                        PopupMenuItem(
+                          key: const Key('document.showInFolder'),
+                          value: () =>
+                              unawaited(showSavedInFolder(context, ref, saved)),
+                          child: ListTile(
+                            leading: const Icon(Icons.folder_open_rounded),
+                            title: Text(
+                              ref.read(fileActionsProvider).showInFolderLabel,
+                            ),
+                          ),
+                        ),
+                      PopupMenuItem(
+                        value: widget.onSave,
+                        child: const ListTile(
+                          leading: Icon(Icons.download_rounded),
+                          title: Text('Save as…'),
+                        ),
                       ),
-                    ),
-                    PopupMenuItem(
-                      key: const Key('document.openElsewhere'),
-                      value: widget.onOpenElsewhere,
-                      child: const ListTile(
-                        leading: Icon(Icons.open_in_new_rounded),
-                        title: Text('Open in another app'),
+                      PopupMenuItem(
+                        key: const Key('document.openElsewhere'),
+                        value: widget.onOpenElsewhere,
+                        child: const ListTile(
+                          leading: Icon(Icons.open_in_new_rounded),
+                          title: Text('Open in another app'),
+                        ),
                       ),
-                    ),
-                  ],
-                )
-              else ...[
-                IconButton(
-                  tooltip: 'Save as…',
-                  icon: const Icon(Icons.download_rounded),
-                  onPressed: widget.onSave,
-                ),
-                IconButton(
-                  key: const Key('document.openElsewhere'),
-                  tooltip: 'Open in another app',
-                  icon: const Icon(Icons.open_in_new_rounded),
-                  onPressed: widget.onOpenElsewhere,
-                ),
+                    ],
+                  )
+                else ...[
+                  IconButton(
+                    tooltip: 'Save as…',
+                    icon: const Icon(Icons.download_rounded),
+                    onPressed: widget.onSave,
+                  ),
+                  ShowInFolderButton(
+                    account: widget.account,
+                    media: widget.media,
+                  ),
+                  IconButton(
+                    key: const Key('document.openElsewhere'),
+                    tooltip: 'Open in another app',
+                    icon: const Icon(Icons.open_in_new_rounded),
+                    onPressed: widget.onOpenElsewhere,
+                  ),
+                ],
               ],
-            ],
-          ),
-          body: switch (snapshot) {
-            AsyncSnapshot(hasError: true) => _Message(
-              'Can’t load the file.',
-              onOpenElsewhere: widget.onOpenElsewhere,
             ),
-            AsyncSnapshot(:final data?) => _body(data),
-            _ => const Center(child: CircularProgressIndicator()),
-          },
-        );
-      },
-    ),
-  );
+            body: switch (snapshot) {
+              AsyncSnapshot(hasError: true) => _Message(
+                'Can’t load the file.',
+                onOpenElsewhere: widget.onOpenElsewhere,
+              ),
+              AsyncSnapshot(:final data?) => _body(data),
+              _ => const Center(child: CircularProgressIndicator()),
+            },
+          );
+        },
+      ),
+    );
+  }
 
   Widget _body(DocumentContent content) {
     final (view, truncated) = switch (content) {

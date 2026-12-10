@@ -14,6 +14,7 @@ import '../matrix/rust/rust_matrix.dart';
 import '../util/log.dart';
 import 'account_pictures.dart';
 import 'collapsed_sections.dart';
+import 'saved_files.dart';
 import 'diagnostics.dart';
 import 'file_actions.dart';
 import 'media_prefs.dart';
@@ -50,6 +51,23 @@ AccountPictures accountPictures(Ref ref) =>
 CollapsedSections collapsedSectionsStore(Ref ref) => throw UnimplementedError(
   'collapsedSectionsStoreProvider is overridden in main',
 );
+
+/// Set by `main` (and by tests), next to the app's other data.
+@Riverpod(keepAlive: true)
+SavedFiles savedFilesStore(Ref ref) =>
+    throw UnimplementedError('savedFilesStoreProvider is overridden in main');
+
+/// Where [account]'s chat file [source] was saved on this device, if it still is there;
+/// one that is gone is forgotten.
+@riverpod
+Future<SavedFile?> savedFile(Ref ref, String account, String source) async {
+  final store = ref.watch(savedFilesStoreProvider);
+  final file = await store.read(account, source);
+  if (file == null) return null;
+  if (await ref.read(fileActionsProvider).savedFileExists(file)) return file;
+  await store.forget(account, source);
+  return null;
+}
 
 /// Tests override this; there is no file dialog in a test.
 @Riverpod(keepAlive: true)

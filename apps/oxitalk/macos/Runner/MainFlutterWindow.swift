@@ -53,6 +53,45 @@ class MainFlutterWindow: NSWindow {
       result(openedFiles.takeLink())
     }
 
+    // Chat files the user saved: a security-scoped bookmark of each (the sandbox reaches a
+    // picked file again after a restart only through one), Show in Finder and Open.
+    let files = FlutterMethodChannel(
+      name: "io.oxisoft.oxitalk/files",
+      binaryMessenger: flutterViewController.engine.binaryMessenger)
+    files.setMethodCallHandler { call, result in
+      let args = call.arguments as? [String: Any] ?? [:]
+      switch call.method {
+      case "bookmark":
+        guard let path = args["path"] as? String else {
+          result(FlutterError(code: "args", message: "path is needed", details: nil))
+          return
+        }
+        do {
+          let data = try URL(fileURLWithPath: path).bookmarkData(
+            options: .withSecurityScope, includingResourceValuesForKeys: nil,
+            relativeTo: nil)
+          result(data.base64EncodedString())
+        } catch {
+          result(FlutterError(code: "bookmark", message: "\(error)", details: nil))
+        }
+      case "exists":
+        result(SavedFiles.withAccess(args) { url in
+          FileManager.default.fileExists(atPath: url.path)
+        } ?? false)
+      case "reveal":
+        result(SavedFiles.withAccess(args) { url in
+          NSWorkspace.shared.activateFileViewerSelecting([url])
+          return true
+        } ?? false)
+      case "open":
+        result(SavedFiles.withAccess(args) { url in
+          NSWorkspace.shared.open(url)
+        } ?? false)
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
+
     super.awakeFromNib()
   }
 
@@ -92,5 +131,26 @@ final class OpenedFiles: NSObject, FlutterAppLifecycleDelegate {
     if paths.isEmpty { return nil }
     defer { paths.removeAll() }
     return ["paths": paths, "text": ""]
+  }
+}
+
+/// Reaching a saved file through its bookmark, or its path while the app still runs.
+enum SavedFiles {
+  /// Runs [body] with the file's URL while the sandbox lets the app reach it; `nil` if the
+  /// arguments name no file.
+  static func withAccess<T>(_ args: [String: Any], _ body: (URL) -> T) -> T? {
+    if let encoded = args["bookmark"] as? String, let data = Data(base64Encoded: encoded) {
+      var stale = false
+      if let url = try? URL(
+        resolvingBookmarkData: data, options: .withSecurityScope, relativeTo: nil,
+        bookmarkDataIsStale: &stale)
+      {
+        let reached = url.startAccessingSecurityScopedResource()
+        defer { if reached { url.stopAccessingSecurityScopedResource() } }
+        return body(url)
+      }
+    }
+    guard let path = args["path"] as? String else { return nil }
+    return body(URL(fileURLWithPath: path))
   }
 }
