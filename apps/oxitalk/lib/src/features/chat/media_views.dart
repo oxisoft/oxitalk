@@ -14,6 +14,7 @@ import '../../ui/avatar.dart';
 import '../../ui/box_sized_image.dart';
 import '../../ui/format.dart';
 import '../../ui/rich_text_view.dart';
+import '../../ui/svg_view.dart';
 import '../../ui/touch.dart';
 import 'document_viewer.dart';
 import 'video/video_viewer.dart';
@@ -96,8 +97,10 @@ Future<void> copyMediaImage(
 }
 
 /// [bytes] as a PNG: as they are if they already are one, else decoded and encoded again
-/// (JPEG, WebP, GIF's first frame), since PNG is what every clipboard takes.
+/// (JPEG, WebP, GIF's first frame; an SVG drawn on white), since PNG is what every
+/// clipboard takes.
 Future<Uint8List> asPng(Uint8List bytes) async {
+  if (looksLikeSvg(bytes)) return svgToPng(bytes);
   const magic = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
   if (bytes.length > magic.length &&
       [for (var i = 0; i < magic.length; i++) bytes[i] == magic[i]]
@@ -113,16 +116,19 @@ Future<Uint8List> asPng(Uint8List bytes) async {
   return data.buffer.asUint8List();
 }
 
-/// What a click on a message's file does: images open in the viewer, videos play in the
-/// app where it has a player, text, Markdown and HTML files show in the app
-/// ([DocumentViewer]), the rest opens in the system's app.
+/// What a click on a message's file does: images, and SVG drawings sent as files, open in
+/// the viewer, videos play in the app where it has a player, text, Markdown and HTML files
+/// show in the app ([DocumentViewer]), the rest opens in the system's app.
 void showMedia(
   BuildContext context,
   WidgetRef ref,
   String account,
   MediaInfo media,
 ) {
-  if (media.kind == MediaKind.image) {
+  final svg = isSvgMedia(media);
+  if (svg && (media.size ?? 0) > svgViewLimit) {
+    unawaited(openMedia(context, ref, account, media));
+  } else if (media.kind == MediaKind.image || svg) {
     unawaited(
       showDialog<void>(
         context: context,
@@ -340,13 +346,21 @@ class _Picture extends StatelessWidget {
   final Widget fallback;
 
   @override
-  Widget build(BuildContext context) => BoxSizedMemoryImage(
-    bytes,
-    width: size.width,
-    height: size.height,
-    gaplessPlayback: true,
-    errorBuilder: (_, _, _) => fallback,
-  );
+  Widget build(BuildContext context) => looksLikeSvg(bytes)
+      // A server that can't make a thumbnail of a drawing sends the drawing itself.
+      ? SvgView(
+          bytes,
+          width: size.width,
+          height: size.height,
+          onError: (_) => fallback,
+        )
+      : BoxSizedMemoryImage(
+          bytes,
+          width: size.width,
+          height: size.height,
+          gaplessPlayback: true,
+          errorBuilder: (_, _, _) => fallback,
+        );
 }
 
 /// On desktop, an animated picture holds still on its first frame, marked GIF, and moves
@@ -509,6 +523,26 @@ class ImageViewer extends ConsumerWidget {
         ),
         body: Center(
           child: switch (content) {
+            AsyncData(:final value) when looksLikeSvg(value) =>
+              InteractiveViewer(
+                maxScale: 16,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  // A drawing sized by its viewBox alone comes out small: fit it
+                  // to the screen, still drawn as vectors.
+                  child: FittedBox(
+                    child: SvgView(
+                      value,
+                      onError: (_) => const SizedBox(
+                        width: 280,
+                        child: _ViewerMessage(
+                          'This drawing can’t be shown here; open it in another app.',
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             AsyncData(:final value) => InteractiveViewer(
               maxScale: 8,
               child: _ViewerImage(value),

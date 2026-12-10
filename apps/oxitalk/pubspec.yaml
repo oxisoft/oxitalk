@@ -56,6 +56,7 @@ dependencies:
   flutter_rust_bridge_hooks: 2.13.0
   flutter_secure_storage: ^11.2.0
   # Calls: frame encryption options (HKDF) for livekit_client; the version livekit_client pins.
+  flutter_svg: ^2.5.1
   flutter_webrtc: 1.6.3
   freezed_annotation: ^3.1.0
   go_router: ^18.1.0
