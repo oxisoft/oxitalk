@@ -141,6 +141,11 @@ void main() {
       find.descendant(of: _viewer, matching: find.byType(Image)),
       findsNothing,
     );
+    // A 40×20 drawing is fitted to the 1200-wide window, not left at 40 pixels.
+    final drawn = tester.getRect(
+      find.descendant(of: _viewer, matching: find.byKey(const Key('svg'))),
+    );
+    expect(drawn.width, greaterThan(1000));
   });
 
   testWidgets('an SVG sent as a file opens in the viewer too; a huge one in '

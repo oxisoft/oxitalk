@@ -526,17 +526,20 @@ class ImageViewer extends ConsumerWidget {
             AsyncData(:final value) when looksLikeSvg(value) =>
               InteractiveViewer(
                 maxScale: 16,
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  // A drawing sized by its viewBox alone comes out small: fit it
-                  // to the screen, still drawn as vectors.
-                  child: FittedBox(
-                    child: SvgView(
-                      value,
-                      onError: (_) => const SizedBox(
-                        width: 280,
-                        child: _ViewerMessage(
-                          'This drawing can’t be shown here; open it in another app.',
+                // Tight, so the FittedBox below has the whole screen to fit into.
+                child: SizedBox.expand(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    // A drawing sized by its viewBox alone comes out small: fit it
+                    // to the screen, still drawn as vectors.
+                    child: FittedBox(
+                      child: SvgView(
+                        value,
+                        onError: (_) => const SizedBox(
+                          width: 280,
+                          child: _ViewerMessage(
+                            'This drawing can’t be shown here; open it in another app.',
+                          ),
                         ),
                       ),
                     ),
