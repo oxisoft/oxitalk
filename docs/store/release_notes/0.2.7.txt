@@ -1,0 +1,1 @@
+Change the name others see you by, in Settings. Text, Markdown, HTML and SVG files now open right in the app, safely: nothing in them runs or loads from the internet. On phones the chat header and message box are tidier, with more room for the chat name and your text. Security update in the JSON library.
