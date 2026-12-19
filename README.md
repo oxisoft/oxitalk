@@ -42,7 +42,7 @@ uploading.
 
 ## Related
 
-- **[OxiTick](https://oxitick.com/)**: private tasks and notes, open source, with an optional
+- **[OxiTick](https://oxitick.com/)**: private tasks and notes, with an optional
   sync server you run yourself, like your Matrix homeserver.
 - **[OxiWatch](https://oxiwatch.oxisoft.io/)**: SSH login alerts for your servers, sent to a
   Matrix room (or Telegram, email). Read them in OxiTalk.
