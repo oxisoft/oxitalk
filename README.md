@@ -4,6 +4,8 @@ An open-source [Matrix](https://matrix.org) client for iOS, Android, macOS, Wind
 built with Flutter on top of [matrix-rust-sdk](https://github.com/matrix-org/matrix-rust-sdk),
 the engine behind Element X.
 
+Website and downloads: [oxitalk.com](https://oxitalk.com/)
+
 > **Status: early proof of concept.** Nothing here is usable yet.
 
 ## Layout
@@ -37,6 +39,13 @@ iOS and macOS apps and uploads them to TestFlight (`.github/workflows/app-store.
 runs `scripts/apple-release.sh`). The App Store Connect API key is kept in the secrets of the
 `app-store` environment. The same workflow can be run by hand on any branch, also without
 uploading.
+
+## Related
+
+- **[OxiTick](https://oxitick.com/)**: private tasks and notes, open source, with an optional
+  sync server you run yourself, like your Matrix homeserver.
+- **[OxiWatch](https://oxiwatch.oxisoft.io/)**: SSH login alerts for your servers, sent to a
+  Matrix room (or Telegram, email). Read them in OxiTalk.
 
 ## License
 
