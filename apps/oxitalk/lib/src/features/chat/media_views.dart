@@ -17,6 +17,7 @@ import '../../ui/rich_text_view.dart';
 import '../../ui/svg_view.dart';
 import '../../ui/touch.dart';
 import 'document_viewer.dart';
+import 'pdf_viewer.dart';
 import 'saved_file_actions.dart';
 import 'video/video_viewer.dart';
 import 'voice/audio_player_view.dart';
@@ -180,6 +181,19 @@ void showMedia(
           account: account,
           media: media,
           player: player,
+          onSave: () => unawaited(saveMediaAs(dialog, ref, account, media)),
+          onOpenElsewhere: () =>
+              unawaited(openMedia(dialog, ref, account, media)),
+        ),
+      ),
+    );
+  } else if (isPdfMedia(media)) {
+    unawaited(
+      showDialog<void>(
+        context: context,
+        builder: (dialog) => PdfDocumentViewer(
+          account: account,
+          media: media,
           onSave: () => unawaited(saveMediaAs(dialog, ref, account, media)),
           onOpenElsewhere: () =>
               unawaited(openMedia(dialog, ref, account, media)),

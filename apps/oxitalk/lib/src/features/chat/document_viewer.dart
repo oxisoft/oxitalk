@@ -127,6 +127,45 @@ final documentReaderProvider = Provider<DocumentReader>(
   (ref) => const RustDocumentReader(),
 );
 
+/// Opens a link found in someone else's file (a document, a PDF). Its address may not be
+/// what its text says, so it is shown first, and only http(s) and mail links open; a Matrix
+/// link closes the viewer and opens in the app.
+Future<void> openFileLink(
+  BuildContext context,
+  WidgetRef ref,
+  String url,
+) async {
+  if (isMatrixLink(url)) {
+    Navigator.of(context).pop();
+    openMatrixLinkInApp(ref, url);
+    return;
+  }
+  final uri = Uri.tryParse(url);
+  if (uri == null || !const {'http', 'https', 'mailto'}.contains(uri.scheme)) {
+    return;
+  }
+  final open = await showDialog<bool>(
+    context: context,
+    builder: (dialog) => AlertDialog(
+      key: const Key('document.linkConfirm'),
+      title: const Text('Open this link?'),
+      content: SelectableText(url),
+      actions: [
+        OutlinedButton(
+          onPressed: () => Navigator.of(dialog).pop(false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          key: const Key('document.linkOpen'),
+          onPressed: () => Navigator.of(dialog).pop(true),
+          child: const Text('Open'),
+        ),
+      ],
+    ),
+  );
+  if (open ?? false) unawaited(ref.read(fileActionsProvider).launch(uri));
+}
+
 /// A text, Markdown or HTML file over the window, with its source, Copy, Save as and Open.
 class DocumentViewer extends ConsumerStatefulWidget {
   const DocumentViewer({
@@ -159,40 +198,7 @@ class _DocumentViewerState extends ConsumerState<DocumentViewer> {
     return ref.read(documentReaderProvider).read(data, widget.format);
   }
 
-  /// A link in someone else's file may not go where its text says: the address is shown
-  /// first, and only http(s) and mail links open.
-  Future<void> _openLink(String url) async {
-    if (isMatrixLink(url)) {
-      Navigator.of(context).pop();
-      openMatrixLinkInApp(ref, url);
-      return;
-    }
-    final uri = Uri.tryParse(url);
-    if (uri == null ||
-        !const {'http', 'https', 'mailto'}.contains(uri.scheme)) {
-      return;
-    }
-    final open = await showDialog<bool>(
-      context: context,
-      builder: (dialog) => AlertDialog(
-        key: const Key('document.linkConfirm'),
-        title: const Text('Open this link?'),
-        content: SelectableText(url),
-        actions: [
-          OutlinedButton(
-            onPressed: () => Navigator.of(dialog).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            key: const Key('document.linkOpen'),
-            onPressed: () => Navigator.of(dialog).pop(true),
-            child: const Text('Open'),
-          ),
-        ],
-      ),
-    );
-    if (open ?? false) unawaited(ref.read(fileActionsProvider).launch(uri));
-  }
+  Future<void> _openLink(String url) => openFileLink(context, ref, url);
 
   @override
   Widget build(BuildContext context) {

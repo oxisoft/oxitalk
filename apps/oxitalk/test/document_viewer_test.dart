@@ -124,7 +124,10 @@ void main() {
         DocumentFormat.text,
       );
       expect(of('x', type: 'text/markdown'), DocumentFormat.markdown);
-      expect(of('contract.pdf', type: 'application/pdf'), isNull);
+      expect(
+        of('contract.pdf', type: 'application/pdf'),
+        isNull,
+      ); // the PDF viewer's
       expect(of('app.exe'), isNull);
     });
 

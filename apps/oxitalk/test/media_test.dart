@@ -238,9 +238,16 @@ void main() {
     expect(find.text('2.0 MB'), findsOneWidget);
     expect(find.text('0:07'), findsOneWidget);
 
+    // A PDF opens in the app's own viewer; Open in another app hands it over.
     await tester.tap(find.text('contract.pdf'));
     await tester.pumpAndSettle();
+    expect(find.byKey(const Key('pdf.viewer')), findsOneWidget);
+    expect(files.launched, isEmpty);
+    await tester.tap(find.byKey(const Key('pdf.openElsewhere')));
+    await tester.pumpAndSettle();
     expect(files.launched.single.path, endsWith('contract.pdf'));
+    await tester.tap(find.byType(CloseButton).last);
+    await tester.pumpAndSettle();
 
     files.savePath = null;
     await tester.tap(

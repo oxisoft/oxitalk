@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -24,6 +26,7 @@ import 'package:oxitalk/src/features/chat/video/video_viewer.dart';
 import 'package:oxitalk/src/features/chat/voice/audio_io.dart';
 import 'package:oxitalk/src/features/share/share_inbox.dart';
 import 'package:oxitalk/src/features/chat/document_viewer.dart';
+import 'package:oxitalk/src/features/chat/pdf_viewer.dart';
 import 'package:oxitalk/src/matrix/fakes/fakes.dart';
 
 import 'call_fakes.dart';
@@ -59,6 +62,7 @@ Future<void> pumpApp(
   FakeLinkSource? links,
   FakeLinkSettings? linkSettings,
   DocumentReader? documents,
+  PdfPagesBuilder? pdfPages,
 }) async {
   tester.view
     ..physicalSize = size
@@ -106,6 +110,8 @@ Future<void> pumpApp(
         ),
         if (documents != null)
           documentReaderProvider.overrideWithValue(documents),
+        // PDFium is a native library the widget tests don't load.
+        pdfPagesViewProvider.overrideWithValue(pdfPages ?? fakePdfPages),
         // No ticking clock: it would keep pumpAndSettle busy.
         callTickerProvider.overrideWith((ref) => const Stream.empty()),
       ],
@@ -150,3 +156,8 @@ Future<void> signIn(
   await tester.tap(find.byKey(const Key('login.submit')));
   await tester.pumpAndSettle();
 }
+
+/// Draws a PDF's bytes as text, for tests (no PDFium there).
+Widget fakePdfPages(Uint8List data, String name, PdfViewHooks hooks) => Center(
+  child: Text('PDF $name (${data.length} bytes)', key: const Key('pdf.pages')),
+);
